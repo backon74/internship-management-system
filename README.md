@@ -1,6 +1,6 @@
 # Internship Management System – Database & API
 
-COSC 412 (Advanced Database Systems) course project, American University of Bahrain.
+COSC 412 (Implementation of Database Systems) course project, American University of Bahrain.
 A MongoDB database for managing internship opportunities, applications, placements, progress reports and evaluations,
 connected to a secure Node.js / Express.js REST API.
 
