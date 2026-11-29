@@ -1,0 +1,72 @@
+erDiagram
+    USERS ||--o| STUDENTS : "profile for"
+    USERS ||--o{ AUDIT_LOGS : "performs"
+    COMPANIES ||--o{ INTERNSHIP_OPPORTUNITIES : "publishes"
+    STUDENTS ||--o{ APPLICATIONS : "submits"
+    INTERNSHIP_OPPORTUNITIES ||--o{ APPLICATIONS : "receives"
+    APPLICATIONS ||--o| PLACEMENTS : "may create"
+    STUDENTS ||--o{ PLACEMENTS : "assigned"
+    COMPANIES ||--o{ PLACEMENTS : "hosts"
+    USERS ||--o{ PLACEMENTS : "supervises"
+    PLACEMENTS ||--o{ PROGRESS_REPORTS : "has"
+    PLACEMENTS ||--o| EVALUATIONS : "assessed by"
+    USERS ||--o{ EVALUATIONS : "submits"
+    USERS ||--o{ PROGRESS_REPORTS : "reviews"
+
+    USERS {
+      ObjectId _id PK
+      string email UK
+      string role
+      string passwordHash
+    }
+    STUDENTS {
+      ObjectId _id PK
+      ObjectId userId FK
+      string studentNumber UK
+      array skills
+    }
+    COMPANIES {
+      ObjectId _id PK
+      string companyName
+      string industry
+    }
+    INTERNSHIP_OPPORTUNITIES {
+      ObjectId _id PK
+      ObjectId companyId FK
+      string title
+      int availablePositions
+      string status
+    }
+    APPLICATIONS {
+      ObjectId _id PK
+      ObjectId studentId FK
+      ObjectId opportunityId FK
+      string status
+      int version
+    }
+    PLACEMENTS {
+      ObjectId _id PK
+      ObjectId applicationId FK
+      ObjectId studentId FK
+      ObjectId companyId FK
+      ObjectId supervisorId FK
+    }
+    PROGRESS_REPORTS {
+      ObjectId _id PK
+      ObjectId placementId FK
+      ObjectId studentId FK
+      string reportPeriod
+      string status
+    }
+    EVALUATIONS {
+      ObjectId _id PK
+      ObjectId placementId FK
+      ObjectId supervisorId FK
+      double totalScore
+    }
+    AUDIT_LOGS {
+      ObjectId _id PK
+      ObjectId userId FK
+      string action
+      date timestamp
+    }

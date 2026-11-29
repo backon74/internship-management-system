@@ -1,0 +1,119 @@
+// Run with: mongosh "mongodb://localhost:27017/internship_management" schema_and_indexes.js
+// Creates collections with basic validators and the indexes specified in Progress Report 1.
+const dbName = "internship_management";
+const target = db.getSiblingDB(dbName);
+
+const definitions = {
+  users: {
+    required: ["fullName", "email", "passwordHash", "role", "isActive", "createdAt"],
+    properties: {
+      fullName: { bsonType: "string" }, email: { bsonType: "string" },
+      passwordHash: { bsonType: "string" },
+      role: { enum: ["administrator", "student", "coordinator", "academic_supervisor", "company_supervisor"] },
+      isActive: { bsonType: "bool" }, createdAt: { bsonType: "date" },
+      updatedAt: { bsonType: ["date", "null"] }
+    }
+  },
+  students: {
+    required: ["userId", "studentNumber", "major", "academicYear"],
+    properties: {
+      userId: { bsonType: "objectId" }, studentNumber: { bsonType: "string" },
+      major: { bsonType: "string" }, academicYear: { bsonType: "string" },
+      phone: { bsonType: "string" }, skills: { bsonType: "array", items: { bsonType: "string" } }
+    }
+  },
+  companies: {
+    required: ["companyName", "industry", "contactEmail", "isVerified"],
+    properties: {
+      companyName: { bsonType: "string" }, industry: { bsonType: "string" },
+      contactEmail: { bsonType: "string" }, phone: { bsonType: "string" },
+      isVerified: { bsonType: "bool" }
+    }
+  },
+  internship_opportunities: {
+    required: ["companyId", "title", "applicationDeadline", "availablePositions", "status"],
+    properties: {
+      companyId: { bsonType: "objectId" }, title: { bsonType: "string" },
+      requiredSkills: { bsonType: "array", items: { bsonType: "string" } },
+      applicationDeadline: { bsonType: "date" }, availablePositions: { bsonType: "int", minimum: 0 },
+      status: { enum: ["draft", "open", "closed", "filled"] }
+    }
+  },
+  applications: {
+    required: ["studentId", "opportunityId", "applicationDate", "status", "version"],
+    properties: {
+      studentId: { bsonType: "objectId" }, opportunityId: { bsonType: "objectId" },
+      applicationDate: { bsonType: "date" },
+      status: { enum: ["pending", "under_review", "approved", "rejected", "withdrawn"] },
+      documents: { bsonType: "array" }, version: { bsonType: "int", minimum: 1 }
+    }
+  },
+  placements: {
+    required: ["applicationId", "studentId", "companyId", "supervisorId", "startDate", "endDate", "status"],
+    properties: {
+      applicationId: { bsonType: "objectId" }, studentId: { bsonType: "objectId" },
+      companyId: { bsonType: "objectId" }, supervisorId: { bsonType: "objectId" },
+      startDate: { bsonType: "date" }, endDate: { bsonType: "date" },
+      status: { enum: ["scheduled", "active", "completed", "terminated"] }
+    }
+  },
+  progress_reports: {
+    required: ["placementId", "studentId", "reportPeriod", "activities", "status"],
+    properties: {
+      placementId: { bsonType: "objectId" }, studentId: { bsonType: "objectId" },
+      reportPeriod: { bsonType: "string" }, activities: { bsonType: "string" },
+      skillsLearned: { bsonType: "array", items: { bsonType: "string" } },
+      status: { enum: ["draft", "submitted", "reviewed", "returned"] }
+    }
+  },
+  evaluations: {
+    required: ["placementId", "supervisorId", "technicalSkillsScore", "communicationScore", "professionalismScore", "status"],
+    properties: {
+      placementId: { bsonType: "objectId" }, supervisorId: { bsonType: "objectId" },
+      technicalSkillsScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
+      communicationScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
+      professionalismScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
+      status: { enum: ["draft", "submitted"] }
+    }
+  },
+  audit_logs: {
+    required: ["userId", "action", "entityType", "timestamp", "result"],
+    properties: {
+      userId: { bsonType: "objectId" }, action: { bsonType: "string" },
+      entityType: { bsonType: "string" }, entityId: { bsonType: ["objectId", "null"] },
+      timestamp: { bsonType: "date" }, result: { enum: ["success", "failure"] }
+    }
+  }
+};
+
+for (const [name, schema] of Object.entries(definitions)) {
+  const exists = target.getCollectionNames().includes(name);
+  if (!exists) {
+    target.createCollection(name, {
+      validator: { $jsonSchema: { bsonType: "object", required: schema.required, properties: schema.properties } },
+      validationLevel: "strict",
+      validationAction: "error"
+    });
+  } else {
+    target.runCommand({
+      collMod: name,
+      validator: { $jsonSchema: { bsonType: "object", required: schema.required, properties: schema.properties } },
+      validationLevel: "strict",
+      validationAction: "error"
+    });
+  }
+}
+
+target.users.createIndex({ email: 1 }, { unique: true, name: "uq_users_email" });
+target.students.createIndex({ studentNumber: 1 }, { unique: true, name: "uq_students_studentNumber" });
+target.students.createIndex({ userId: 1 }, { name: "ix_students_userId" });
+target.companies.createIndex({ companyName: 1 }, { name: "ix_companies_companyName" });
+target.internship_opportunities.createIndex({ status: 1, applicationDeadline: 1 }, { name: "ix_opportunities_status_deadline" });
+target.applications.createIndex({ studentId: 1, opportunityId: 1 }, { unique: true, name: "uq_applications_student_opportunity" });
+target.applications.createIndex({ studentId: 1, status: 1 }, { name: "ix_applications_student_status" });
+target.placements.createIndex({ studentId: 1, status: 1 }, { name: "ix_placements_student_status" });
+target.progress_reports.createIndex({ placementId: 1, submittedAt: 1 }, { name: "ix_reports_placement_submittedAt" });
+target.evaluations.createIndex({ placementId: 1 }, { name: "ix_evaluations_placement" });
+target.audit_logs.createIndex({ userId: 1, timestamp: -1 }, { name: "ix_audit_user_timestamp" });
+
+print(`Schema validators and indexes configured for ${dbName}.`);
