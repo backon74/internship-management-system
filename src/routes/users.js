@@ -9,7 +9,22 @@ const { HttpError, asyncHandler, toId, writeAudit } = require('../utils/helpers'
 const router = express.Router();
 const ROLES = ['administrator', 'student', 'coordinator', 'academic_supervisor', 'company_supervisor'];
 
-router.use(authenticate, authorize('administrator'));
+router.use(authenticate);
+
+// GET /api/users/supervisors?role=  (administrator, coordinator)
+// Coordinators need the list of active supervisors to assign one when approving an application.
+// Only names and emails are returned.
+router.get('/supervisors', authorize('administrator', 'coordinator'), [
+  query('role').optional().isIn(['company_supervisor', 'academic_supervisor'])
+], validate, asyncHandler(async (req, res) => {
+  const role = req.query.role || 'company_supervisor';
+  const data = await getDb().collection('users')
+    .find({ role, isActive: true }, { projection: { fullName: 1, email: 1, role: 1 } }).sort({ fullName: 1 }).toArray();
+  res.json({ total: data.length, data });
+}));
+
+// Every route below is for administrators only.
+router.use(authorize('administrator'));
 
 // GET /api/users  (administrator) - passwordHash is never returned
 router.get('/', [query('role').optional().isIn(ROLES)], validate, asyncHandler(async (req, res) => {

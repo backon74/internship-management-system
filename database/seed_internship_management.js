@@ -21,7 +21,9 @@ const roles = ["student","student","student","student","student","student","stud
 roles.forEach((role, i) => users.push({
   _id: oid(1000+i), fullName: role === "student" ? `Student ${i+1}` : `${role.replace("_"," ")} ${i+1}`,
   email: `${role}.${i+1}@example.edu`, passwordHash: "$2b$12$MOCK_HASH_NOT_FOR_AUTHENTICATION",
-  role, isActive: true, createdAt: now, updatedAt: now
+  role, isActive: true, createdAt: now, updatedAt: now,
+  // company supervisors 18-22 represent Sample Company 1-5
+  ...(role === "company_supervisor" ? { companyId: oid(3000 + (i - 17)) } : {})
 }));
 
 for (let i=0;i<10;i++) {

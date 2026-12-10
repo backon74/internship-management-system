@@ -11,7 +11,9 @@ const definitions = {
       passwordHash: { bsonType: "string" },
       role: { enum: ["administrator", "student", "coordinator", "academic_supervisor", "company_supervisor"] },
       isActive: { bsonType: "bool" }, createdAt: { bsonType: "date" },
-      updatedAt: { bsonType: ["date", "null"] }
+      updatedAt: { bsonType: ["date", "null"] },
+      // Only company supervisors carry this: the company they represent and may post for.
+      companyId: { bsonType: ["objectId", "null"] }
     }
   },
   students: {
