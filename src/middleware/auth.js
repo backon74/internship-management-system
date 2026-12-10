@@ -29,6 +29,7 @@ async function authenticate(req, res, next) {
       const student = await db.collection('students').findOne({ userId: user._id }, { projection: { _id: 1 } });
       req.user.studentId = student ? student._id : null;
     }
+    if (user.role === 'company_supervisor') req.user.companyId = user.companyId || null;
     next();
   } catch (err) {
     next(err);

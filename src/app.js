@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -7,7 +8,26 @@ const errorHandler = require('./middleware/errorHandler');
 const app = express();
 
 // Security middleware, applied to every request in this order.
-app.use(helmet());                                                          // secure HTTP headers
+// Secure HTTP headers. The Content Security Policy only allows scripts from this server (no inline scripts
+// or inline event handlers), which limits the damage of any cross-site scripting bug in the interface.
+// Inline style attributes are allowed (helmet's default too) because the interface sets colours and
+// animation delays with them; styles cannot execute code.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      scriptSrcAttr: ["'none'"],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      imgSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      upgradeInsecureRequests: null // the local demo runs over http://localhost; enabled again once TLS is on
+    }
+  }
+}));
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' })); // only our front end may call the API
 app.use(express.json({ limit: '100kb' }));                                  // JSON bodies only, max 100 KB
 app.use(mongoSanitize());                                                   // removes keys starting with $ or containing .
@@ -22,8 +42,15 @@ app.use('/api/placements', require('./routes/placements'));
 app.use('/api/progress-reports', require('./routes/progressReports'));
 app.use('/api/evaluations', require('./routes/evaluations'));
 app.use('/api/audit-logs', require('./routes/auditLogs'));
+app.use('/api/students', require('./routes/students'));
+app.use('/api/companies', require('./routes/companies'));
+app.use('/api/stats', require('./routes/stats'));
 
-app.use((req, res) => res.status(404).json({ error: 'Route not found.' }));
+// Demonstration interface (static files in /public), served from the same origin as the API.
+app.use(express.static(path.join(__dirname, '..', 'public'), { index: 'index.html', maxAge: 0 }));
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Route not found.' }));
+app.use((req, res) => res.status(404).sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 app.use(errorHandler);
 
 module.exports = app;

@@ -4,6 +4,7 @@ const { getDb, client } = require('../config/db');
 const { authenticate, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { HttpError, asyncHandler, toId, writeAudit } = require('../utils/helpers');
+const { studentLookup, opportunityLookup } = require('../utils/lookups');
 
 const router = express.Router();
 const STATUSES = ['pending', 'under_review', 'approved', 'rejected', 'withdrawn'];
@@ -54,7 +55,10 @@ router.post('/', authorize('student'), [
 router.get('/my', authorize('student'), [query('status').optional().isIn(STATUSES)], validate, asyncHandler(async (req, res) => {
   const filter = { studentId: req.user.studentId };
   if (req.query.status) filter.status = req.query.status;
-  const data = await getDb().collection('applications').find(filter).sort({ applicationDate: -1 }).toArray();
+  // Uses index { studentId: 1, status: 1 }; the lookup adds the opportunity title and company name.
+  const data = await getDb().collection('applications').aggregate([
+    { $match: filter }, { $sort: { applicationDate: -1 } }, ...opportunityLookup()
+  ]).toArray();
   res.json({ total: data.length, data });
 }));
 
@@ -67,8 +71,10 @@ router.get('/', authorize('administrator', 'coordinator'), [
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
   if (req.query.opportunityId) filter.opportunityId = toId(req.query.opportunityId);
-  const data = await getDb().collection('applications').find(filter)
-    .sort({ applicationDate: -1 }).limit(req.query.limit || 50).toArray();
+  const data = await getDb().collection('applications').aggregate([
+    { $match: filter }, { $sort: { applicationDate: -1 } }, { $limit: req.query.limit || 50 },
+    ...studentLookup(), ...opportunityLookup()
+  ]).toArray();
   res.json({ total: data.length, data });
 }));
 

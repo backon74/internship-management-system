@@ -6,10 +6,39 @@ const validate = require('../middleware/validate');
 const { HttpError, asyncHandler, toId, escapeRegex, pick, writeAudit } = require('../utils/helpers');
 
 const router = express.Router();
+const STAFF = ['administrator', 'coordinator'];
+const POSTERS = [...STAFF, 'company_supervisor'];
+
+// Company supervisors may only manage opportunities of the company linked to their account.
+function ownerFilter(req) {
+  if (req.user.role !== 'company_supervisor') return {};
+  if (!req.user.companyId) throw new HttpError(403, 'Your account is not linked to a company.');
+  return { companyId: req.user.companyId };
+}
 const STATUSES = ['draft', 'open', 'closed', 'filled'];
 const UPDATABLE = ['title', 'description', 'requiredSkills', 'location', 'durationWeeks', 'applicationDeadline', 'availablePositions', 'status'];
 
 router.use(authenticate);
+
+// GET /api/opportunities?scope=company  (company supervisor) - every posting of the user's own company,
+// any status, with the number of applications per posting.
+router.get('/', (req, res, next) => (req.query.scope === 'company' ? next() : next('route')), [
+  query('status').optional().isIn(STATUSES)
+], validate, authorize('company_supervisor'), asyncHandler(async (req, res) => {
+  const filter = ownerFilter(req);
+  if (req.query.status) filter.status = req.query.status;
+  const data = await getDb().collection('internship_opportunities').aggregate([
+    { $match: filter },
+    { $sort: { createdAt: -1 } },
+    { $lookup: {
+      from: 'applications', localField: '_id', foreignField: 'opportunityId', as: 'apps',
+      pipeline: [{ $group: { _id: '$status', n: { $sum: 1 } } }]
+    } },
+    { $set: { applicationCounts: { $arrayToObject: { $map: { input: '$apps', in: { k: '$$this._id', v: '$$this.n' } } } } } },
+    { $unset: 'apps' }
+  ]).toArray();
+  res.json({ total: data.length, data });
+}));
 
 // GET /api/opportunities?search=&status=&page=&limit=
 router.get('/', [
@@ -61,13 +90,15 @@ const opportunityRules = (optional) => {
   ];
 };
 
-// POST /api/opportunities  (administrator, coordinator)
-router.post('/', authorize('administrator', 'coordinator'), [
-  body('companyId').isMongoId().withMessage('Invalid company id.'),
+// POST /api/opportunities  (administrator, coordinator, company supervisor)
+// A company supervisor always posts for their own company: any companyId in the body is ignored.
+router.post('/', authorize(...POSTERS), [
+  body('companyId').custom((v, { req }) => req.user.role === 'company_supervisor' || /^[a-f0-9]{24}$/i.test(String(v)))
+    .withMessage('Invalid company id.'),
   ...opportunityRules(false)
 ], validate, asyncHandler(async (req, res) => {
   const db = getDb();
-  const companyId = toId(req.body.companyId);
+  const companyId = req.user.role === 'company_supervisor' ? ownerFilter(req).companyId : toId(req.body.companyId);
   const company = await db.collection('companies').findOne({ _id: companyId, isVerified: true });
   if (!company) throw new HttpError(400, 'Company does not exist or is not verified.');
 
@@ -83,15 +114,15 @@ router.post('/', authorize('administrator', 'coordinator'), [
   res.status(201).json({ message: 'Opportunity created.', opportunity: { _id: result.insertedId, ...doc } });
 }));
 
-// PATCH /api/opportunities/:id  (administrator, coordinator) - only allow-listed fields are updated
-router.patch('/:id', authorize('administrator', 'coordinator'), [
+// PATCH /api/opportunities/:id  (administrator, coordinator, own-company supervisor) - only allow-listed fields are updated
+router.patch('/:id', authorize(...POSTERS), [
   param('id').isMongoId().withMessage('Invalid opportunity id.'),
   ...opportunityRules(true)
 ], validate, asyncHandler(async (req, res) => {
   const changes = pick(req.body, UPDATABLE);
   if (Object.keys(changes).length === 0) throw new HttpError(400, `Provide at least one of: ${UPDATABLE.join(', ')}.`);
   const updated = await getDb().collection('internship_opportunities').findOneAndUpdate(
-    { _id: toId(req.params.id) },
+    { _id: toId(req.params.id), ...ownerFilter(req) },
     { $set: { ...changes, updatedAt: new Date() } },
     { returnDocument: 'after' }
   );
@@ -100,14 +131,14 @@ router.patch('/:id', authorize('administrator', 'coordinator'), [
   res.json({ message: 'Opportunity updated.', opportunity: updated });
 }));
 
-// DELETE /api/opportunities/:id  (administrator, coordinator)
+// DELETE /api/opportunities/:id  (administrator, coordinator, own-company supervisor)
 // Drafts are permanently deleted. Published opportunities are archived (status = closed) to keep history.
-router.delete('/:id', authorize('administrator', 'coordinator'), [
+router.delete('/:id', authorize(...POSTERS), [
   param('id').isMongoId().withMessage('Invalid opportunity id.')
 ], validate, asyncHandler(async (req, res) => {
   const col = getDb().collection('internship_opportunities');
   const id = toId(req.params.id);
-  const opportunity = await col.findOne({ _id: id });
+  const opportunity = await col.findOne({ _id: id, ...ownerFilter(req) });
   if (!opportunity) throw new HttpError(404, 'Opportunity not found.');
 
   if (opportunity.status === 'draft') {

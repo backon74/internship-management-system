@@ -22,6 +22,11 @@ async function main() {
     { _id: { $in: userIds } }, { $set: { passwordHash, isActive: true, updatedAt: now } }
   );
 
+  // Link each company supervisor (users 1017-1021) to the company they post for (companies 3000-3004).
+  for (let k = 0; k < 5; k++) {
+    await db.collection('users').updateOne({ _id: oid(1017 + k) }, { $set: { companyId: oid(3000 + k) } });
+  }
+
   // 2. Remove anything created by earlier test runs.
   const testOpportunities = [oid(4010), oid(4011), oid(4012), oid(4013)];
   const testApps = await db.collection('applications').find({ opportunityId: { $in: testOpportunities } }, { projection: { _id: 1 } }).toArray();
