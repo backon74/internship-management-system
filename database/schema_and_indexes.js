@@ -1,5 +1,5 @@
 // Run with: mongosh "mongodb://localhost:27017/internship_management" schema_and_indexes.js
-// Creates collections with basic validators and the indexes specified in Progress Report 1.
+// Creates collections with basic validators and the indexes listed in the report (safe to re-run).
 const dbName = "internship_management";
 const target = db.getSiblingDB(dbName);
 
@@ -106,16 +106,35 @@ for (const [name, schema] of Object.entries(definitions)) {
   }
 }
 
-target.users.createIndex({ email: 1 }, { unique: true, name: "uq_users_email" });
-target.students.createIndex({ studentNumber: 1 }, { unique: true, name: "uq_students_studentNumber" });
-target.students.createIndex({ userId: 1 }, { name: "ix_students_userId" });
-target.companies.createIndex({ companyName: 1 }, { name: "ix_companies_companyName" });
-target.internship_opportunities.createIndex({ status: 1, applicationDeadline: 1 }, { name: "ix_opportunities_status_deadline" });
-target.applications.createIndex({ studentId: 1, opportunityId: 1 }, { unique: true, name: "uq_applications_student_opportunity" });
-target.applications.createIndex({ studentId: 1, status: 1 }, { name: "ix_applications_student_status" });
-target.placements.createIndex({ studentId: 1, status: 1 }, { name: "ix_placements_student_status" });
-target.progress_reports.createIndex({ placementId: 1, submittedAt: 1 }, { name: "ix_reports_placement_submittedAt" });
-target.evaluations.createIndex({ placementId: 1 }, { name: "ix_evaluations_placement" });
-target.audit_logs.createIndex({ userId: 1, timestamp: -1 }, { name: "ix_audit_user_timestamp" });
+// Each index is created under a fixed name. An older index on the same fields under another name,
+// direction or uniqueness (for example the default "userId_1_timestamp_1" left by an earlier
+// version of this script) is dropped first, so every database ends up with exactly this set.
+function ensureIndex(collection, key, options) {
+  const fields = Object.keys(key).join(",");
+  for (const existing of collection.getIndexes()) {
+    if (existing.name === "_id_" || Object.keys(existing.key).join(",") !== fields) continue;
+    const same = existing.name === options.name &&
+      JSON.stringify(existing.key) === JSON.stringify(key) &&
+      Boolean(existing.unique) === Boolean(options.unique);
+    if (!same) {
+      collection.dropIndex(existing.name);
+      print(`Dropped outdated index ${collection.getName()}.${existing.name} ${JSON.stringify(existing.key)}`);
+    }
+  }
+  collection.createIndex(key, options);
+}
+
+ensureIndex(target.users, { email: 1 }, { unique: true, name: "uq_users_email" });
+ensureIndex(target.students, { studentNumber: 1 }, { unique: true, name: "uq_students_studentNumber" });
+ensureIndex(target.students, { userId: 1 }, { name: "ix_students_userId" });
+ensureIndex(target.companies, { companyName: 1 }, { name: "ix_companies_companyName" });
+ensureIndex(target.internship_opportunities, { status: 1, applicationDeadline: 1 }, { name: "ix_opportunities_status_deadline" });
+ensureIndex(target.applications, { studentId: 1, opportunityId: 1 }, { unique: true, name: "uq_applications_student_opportunity" });
+ensureIndex(target.applications, { studentId: 1, status: 1 }, { name: "ix_applications_student_status" });
+ensureIndex(target.placements, { studentId: 1, status: 1 }, { name: "ix_placements_student_status" });
+ensureIndex(target.progress_reports, { placementId: 1, submittedAt: 1 }, { name: "ix_reports_placement_submittedAt" });
+ensureIndex(target.evaluations, { placementId: 1 }, { name: "ix_evaluations_placement" });
+// Newest-first per user: matches GET /api/audit-logs?userId=..., which sorts by timestamp descending.
+ensureIndex(target.audit_logs, { userId: 1, timestamp: -1 }, { name: "ix_audit_user_timestamp" });
 
 print(`Schema validators and indexes configured for ${dbName}.`);
