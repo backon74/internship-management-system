@@ -26,8 +26,8 @@ function pick(source, allowedFields) {
 }
 
 // Writes an audit log entry. Inside a transaction the error is re-thrown so the transaction aborts.
-async function writeAudit({ userId, action, entityType, entityId = null, result = 'success', details = {} }, session) {
-  if (!userId) return;
+// userId is null only for a failed login with an email that does not exist.
+async function writeAudit({ userId = null, action, entityType, entityId = null, result = 'success', details = {} }, session) {
   const entry = { userId, action, entityType, entityId, timestamp: new Date(), result, details };
   try {
     await getDb().collection('audit_logs').insertOne(entry, session ? { session } : {});

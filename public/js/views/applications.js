@@ -115,7 +115,10 @@ async function staffView({ el }) {
 }
 
 async function approveModal(a) {
-  const sups = (await api.get('/users/supervisors?role=company_supervisor')).data;
+  const [sups, academics] = await Promise.all([
+    api.get('/users/supervisors?role=company_supervisor').then((r) => r.data.filter((s) => a.opportunity && s.companyId === a.opportunity.companyId)),
+    api.get('/users/supervisors?role=academic_supervisor').then((r) => r.data)
+  ]);
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const end = new Date(start.getFullYear(), start.getMonth() + 3, 0);
@@ -131,8 +134,11 @@ async function approveModal(a) {
         &nbsp;·&nbsp; <code>placements</code> → insert &nbsp;·&nbsp; <code>audit_logs</code> → insert.
         If any step fails, all of them are rolled back.</div></div>
       <form id="approve-form" novalidate>
-        <div class="field"><label>Company supervisor <span class="mono">placements.supervisorId</span></label>
-          <select name="supervisorId">${sups.map((s) => html`<option value="${s._id}">${s.fullName} · ${s.email}</option>`)}</select></div>
+        <div class="field"><label>Company supervisor <span class="mono">${a.opportunity ? a.opportunity.companyName : ''}</span></label>
+          <select name="supervisorId">${sups.map((s) => html`<option value="${s._id}">${s.fullName} · ${s.email}</option>`)}</select>
+          ${sups.length ? '' : html`<span class="err">This company has no supervisor account yet. An administrator can create one.</span>`}</div>
+        <div class="field"><label>Academic supervisor <span class="mono">placements.academicSupervisorId</span></label>
+          <select name="academicSupervisorId">${academics.map((s) => html`<option value="${s._id}">${s.fullName} · ${s.email}</option>`)}</select></div>
         <div class="grid-2">
           <div class="field"><label>Start date</label><input type="date" name="startDate" value="${iso(start)}"></div>
           <div class="field"><label>End date</label><input type="date" name="endDate" value="${iso(end)}"></div>
@@ -143,13 +149,14 @@ async function approveModal(a) {
     onMount: (o, close) => {
       const form = $('#approve-form', o);
       $('[data-ok]', o).addEventListener('click', async (e) => {
-        setLoading(e.currentTarget, true);
+        const btn = e.currentTarget;
+        setLoading(btn, true);
         try {
           const r = await api.post(`/applications/${a._id}/approve`, { ...formData(form), version: a.version });
           toast(`Committed. Seats left: ${r.opportunity.availablePositions} (${r.opportunity.status}).`, { code: 201 });
           close(true);
         } catch (err) {
-          setLoading(e.currentTarget, false); showFieldErrors(form, err); toastError(err);
+          setLoading(btn, false); showFieldErrors(form, err); toastError(err);
           if (err.status === 409) close(true);
         }
       });

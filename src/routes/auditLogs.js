@@ -16,7 +16,7 @@ router.get('/', authenticate, authorize('administrator'), [
   const filter = {};
   if (req.query.userId) filter.userId = toId(req.query.userId);
   if (req.query.action) filter.action = req.query.action;
-  // Uses index { userId: 1, timestamp: -1 } when filtering by user.
+  // Every combination has an index: { timestamp }, { userId, timestamp } and { action, timestamp }.
   const data = await getDb().collection('audit_logs').find(filter).sort({ timestamp: -1 }).limit(req.query.limit || 20).toArray();
   res.json({ total: data.length, data });
 }));

@@ -8,6 +8,13 @@ module.exports = function errorHandler(err, req, res, next) { // eslint-disable-
   if (err.code === 11000) return res.status(409).json({ error: 'Duplicate record. This entry already exists.' });
   if (err.code === 121) return res.status(400).json({ error: 'Document failed database schema validation.' });
 
+  // The replica set has no primary right now (for example during a failover): ask the client to try again.
+  const STEPPING_DOWN = [91, 189, 10107, 11600, 11602, 13435, 13436];
+  if (['MongoServerSelectionError', 'MongoNetworkError', 'MongoNetworkTimeoutError', 'MongoPoolClearedError'].includes(err.name) || STEPPING_DOWN.includes(err.code)) {
+    console.error(`Database unavailable: ${err.message}`);
+    return res.status(503).set('Retry-After', '2').json({ error: 'The database is temporarily unavailable. Please try again in a moment.' });
+  }
+
   console.error(err);
   res.status(500).json({ error: 'Internal server error.' });
 };

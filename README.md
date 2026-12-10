@@ -1,129 +1,220 @@
-# Internship Management System – Database & API
+# Internship Management System
 
-COSC 412 (Implementation of Database Systems) course project, American University of Bahrain.
-A MongoDB database for managing internship opportunities, applications, placements, progress reports and evaluations,
-connected to a secure Node.js / Express.js REST API.
+COSC 412 Implementation of Database Systems, American University of Bahrain
+**Team:** Alya Altawash (F2300202) and Hamza Alkhaldi (F2300066)
 
-**Team:** Alya Altawash (F2300202) · Hamza Alkhaldi (F2300066)
+A web application for managing internships from the first application to the final evaluation. The data is stored in
+MongoDB, accessed through a secured Node.js and Express REST API, and shown in a web interface for five user roles.
 
-## Features
-- 26 REST endpoints with CRUD operations on 9 MongoDB collections
-- `$jsonSchema` validators and indexes on every collection
-- Authentication with bcrypt and JWT; role-based access control (5 roles) with ownership checks
-- Database-level RBAC with three least-privilege MongoDB users
-- Input validation, NoSQL injection prevention and login rate limiting
-- Multi-document ACID transaction for approving applications
-- Optimistic concurrency control with a `version` field, tested with simultaneous requests
-- Automated backup and restore scripts (mongodump / mongorestore)
-- Audit logging of logins, denied access and important changes
+**Contents:** [Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [Tests](#tests) · [Demonstrations](#demonstrations) ·
+[Backup and restore](#backup-and-restore) · [How it works](#how-it-works) · [API endpoints](#api-endpoints) · [Troubleshooting](#troubleshooting)
 
-## Tech stack
-MongoDB Community Server 8.0 (replica set) · Node.js 18+ · Express.js 4 · MongoDB Node.js driver 6 ·
-bcryptjs · jsonwebtoken · express-validator · express-mongo-sanitize · express-rate-limit · helmet · Postman
+## Quick start
 
-## Project structure
-```
-database/   mongosh scripts: schema and indexes, seed data, CRUD queries, database users, DB RBAC test, document counts
-docs/       architecture diagram
-postman/    Postman collection with 44 requests and automatic tests
-scripts/    test data preparation, concurrency test, backup.sh, restore.sh
-src/
-  config/db.js       MongoDB connection (one shared client and connection pool)
-  middleware/        authenticate / authorize, validation, error handler
-  routes/            auth, users, opportunities, applications, placements, progress reports, evaluations, audit logs
-  utils/helpers.js   HttpError, field allow-listing, regex escaping, audit logging
-  app.js             security middleware and routes
-  server.js          loads .env, connects to MongoDB, starts the server
-```
+### 1. Install the tools
 
-## Requirements (macOS)
+| Tool | Version | Download |
+| --- | --- | --- |
+| Node.js (includes npm) | 20.19 or newer (tested with 22) | https://nodejs.org/en/download |
+| MongoDB Community Server | 8.0 | https://www.mongodb.com/try/download/community |
+| MongoDB Shell (mongosh) | 2.3 or newer | https://www.mongodb.com/try/download/shell |
+| MongoDB Database Tools | 100.11 or newer | https://www.mongodb.com/try/download/database-tools |
+| Git | 2.30 or newer | https://git-scm.com/downloads |
+| Postman (optional) | any | https://www.postman.com/downloads/ |
+| MongoDB Compass (optional) | any | https://www.mongodb.com/try/download/compass |
+
+On macOS, [Homebrew](https://brew.sh) installs the MongoDB tools in one step:
+
 ```bash
 brew tap mongodb/brew
 brew install mongodb-community@8.0 mongosh mongodb-database-tools
-node -v   # 18 or newer
 ```
 
-## Setup (one time)
-Transactions need a replica set, so MongoDB runs as a single-node replica set with authentication.
+Do not start MongoDB yourself (no `mongod`, no `brew services start`): the setup below starts it.
+On Windows, use [WSL 2](https://learn.microsoft.com/windows/wsl/install) and follow the Linux instructions of each download page.
+
+Check that everything is found:
 
 ```bash
-# 1. Start MongoDB as a replica set (Terminal 1, leave it open)
-mkdir -p ~/ims-mongo/data
-openssl rand -base64 756 > ~/ims-mongo/keyfile && chmod 400 ~/ims-mongo/keyfile
-mongod --dbpath ~/ims-mongo/data --port 27017 --replSet rs0 --bind_ip localhost
+node -v && mongod --version && mongosh --version && mongodump --version
+```
 
-# 2. In Terminal 2: create the replica set, schema, seed data and database users
-mongosh --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]})'
-mongosh "mongodb://localhost:27017/internship_management?replicaSet=rs0" database/schema_and_indexes.js
-mongosh "mongodb://localhost:27017/internship_management?replicaSet=rs0" database/seed_internship_management.js
-mongosh "mongodb://localhost:27017/?replicaSet=rs0" database/create_db_users.js
+### 2. Get the project
 
-# 3. Back in Terminal 1: press Ctrl+C and restart MongoDB with authentication (use this every time from now on)
-mongod --dbpath ~/ims-mongo/data --port 27017 --replSet rs0 --bind_ip localhost --keyFile ~/ims-mongo/keyfile --auth
+Unzip the submitted file, or clone the repository, and open a Terminal in the project folder:
 
-# 4. Install the API and create .env
+```bash
+git clone https://github.com/backon74/internship-management-system.git
+cd internship-management-system
+```
+
+### 3. Set it up (first time only)
+
+```bash
 npm install
-cp .env.example .env
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"   # paste the output after JWT_SECRET= in .env
+npm run setup
 ```
 
-## Run
+`npm run setup` takes about 20 seconds. It creates the TLS certificates, starts a three-member MongoDB replica set on ports
+27017 to 27019, creates the database users with random passwords, the collections, validators and indexes, loads the
+sample data and writes the `.env` files. It is safe to run again.
+
+### 4. Start the application
+
 ```bash
-npm run prepare-data   # test passwords and test records (resets them, safe to run again)
-npm start              # http://localhost:3000
+npm start
 ```
-Every seeded account uses the password `Test@1234`, for example `administrator.11@example.edu`,
-`coordinator.12@example.edu`, `student.1@example.edu`, `academic_supervisor.13@example.edu`, `company_supervisor.18@example.edu`.
+
+Open **http://localhost:3000** and choose a demo role. Press `Ctrl+C` in the Terminal to stop the application.
+
+### Next time
+
+```bash
+npm run db:start      # start the database (after restarting the computer)
+npm start             # start the application
+npm run db:stop       # stop the database when you are finished
+```
+
+## Demo accounts
+
+Every account uses the password `Test@1234`. The sign-in page fills them in with one click.
+
+| Role | Email | What to try |
+| --- | --- | --- |
+| Student | `maryam.alsayed@example.edu` | Apply, write progress reports, correct a returned report |
+| Coordinator | `mona.alrashed@example.edu` | Approve an application, use the Concurrency Lab |
+| Administrator | `nadia.alhashimi@example.edu` | Manage users and roles, verify companies, read the audit trail |
+| Academic supervisor | `samir.haddad@example.edu` | Give feedback to assigned students |
+| Company supervisor | `fatima.albinali@example.edu` | Post internships, evaluate interns |
+
+All people and companies are fictional. `npm run prepare-data` resets everything to the sample data.
 
 ## Tests
-Run `npm run prepare-data` before each test command. The API must be running.
+
+The database and the application must be running. Use a second Terminal.
+
+```bash
+npm test
+```
+
+This runs every test below and prints a summary. Each one can also be run alone; run `npm run prepare-data` first.
 
 | Command | What it tests |
 | --- | --- |
-| `npm run test:crud` | Create, read, update and delete requests |
-| `npm run test:rbac` | Role and ownership checks (401 / 403 / 404) |
-| `npm run test:validation` | Validation, NoSQL injection and mass assignment |
-| `npm run test:transactions` | Transaction commit and abort |
-| `npm run test:all` | The whole Postman collection (44 requests) |
-| `npm run test:concurrency` | Simultaneous requests: last position, optimistic locking, duplicate submit |
+| `npm run test:postman` | All 110 API requests (the five folders below) |
+| `npm run test:crud` | Create, read, update and delete on all nine collections |
+| `npm run test:rbac` | Roles, ownership and missing tokens (401, 403, 404) |
+| `npm run test:validation` | Invalid input, NoSQL injection, mass assignment, forged tokens |
+| `npm run test:transactions` | Approve transaction: commit and rollback |
+| `npm run test:rules` | Business rules, passwords and roles |
+| `npm run test:concurrency` | Simultaneous requests: overbooking, lost updates, duplicates, rate limit |
+| `npm run test:dbrbac` | What the API's database user may and may not do |
+| `npm run test:indexes` | `explain()` of the 19 main queries |
+| `npm run test:restore` | Deletes data, restores it and compares checksums |
 
-The same collection can be imported into Postman or the Postman VS Code extension: `postman/IMS_API.postman_collection.json`.
-Run folder **1. Login** first; it saves the tokens the other folders use.
+To use Postman instead, import `postman/IMS_API.postman_collection.json` and run folder **1. Login** first.
 
-Database-level RBAC test (run as the API's database user):
-```bash
-mongosh "mongodb://imsApp:ImsApp2026Pass@localhost:27017/internship_management?authSource=admin&replicaSet=rs0" database/test_db_rbac.js
-```
+## Demonstrations
+
+| Command | What it shows |
+| --- | --- |
+| `npm run demo:failover` | Crashes the primary database while data is being written, and shows that a new primary takes over and no confirmed write is lost. Open **Concurrency Lab** in the application as the coordinator to watch it live. |
+| `npm run benchmark` | Speed of the main queries on 100,000 records, without and with indexes |
+| `npm run start:https` | Also serves the application encrypted, on https://localhost:3443. The browser warns that it does not know our local certificate authority, which is expected. |
+| `npm run db:queries` | CRUD and aggregation queries directly in mongosh |
 
 ## Backup and restore
+
 ```bash
-chmod +x scripts/*.sh
-./scripts/backup.sh                                          # creates backups/daily/<timestamp>.archive.gz (keeps 7 daily + 4 weekly)
-./scripts/restore.sh backups/daily/<file>.archive.gz           # restore the whole database
-./scripts/restore.sh backups/daily/<file>.archive.gz applications   # restore one collection
+npm run backup                                        # creates backups/daily/<date>.archive.gz
+npm run restore                                       # lists the backups
+npm run restore -- backups/daily/<file>.archive.gz                 # restores the whole database
+npm run restore -- backups/daily/<file>.archive.gz applications    # restores one collection
 ```
-Daily schedule with cron: `0 2 * * * cd /path/to/project && ./scripts/backup.sh >> backups/backup.log 2>&1`
 
-## Database users
-| User | Role | Used by |
+The newest 7 daily and 4 weekly backups are kept. To run the backup every day at 2:00, add this line with `crontab -e`:
+
+```
+0 2 * * * cd /path/to/internship-management-system && PATH=/opt/homebrew/bin:/usr/local/bin:$PATH bash scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+## How it works
+
+```
+database/   schema, validators, indexes, database users, sample data, queries
+docs/       architecture and schema diagrams
+postman/    API tests
+public/     web interface (HTML, CSS and JavaScript, no build step)
+scripts/    setup, replica set control, backup, tests and demonstrations
+src/        the API: config, middleware, routes
+```
+
+![Architecture](docs/architecture_diagram.png)
+
+![Schema](docs/schema_diagram.png)
+
+**Database users** (passwords are generated by `npm run setup` and are never stored in Git)
+
+| User | Permissions | Used by |
 | --- | --- | --- |
-| imsAdmin | root | Team members, schema changes only |
-| imsApp | readWrite on internship_management | The API |
-| imsBackup | backup, restore | Backup and restore scripts |
+| `imsApp` | Custom role `imsAppRole`: find, insert and update. Deletes only draft opportunities. `audit_logs` is append-only. | The API (`.env`) |
+| `imsBackup` | `backup` and `restore` | Backup scripts (`.env.scripts`) |
+| `imsAdmin` | `root` | Setup and test scripts (`.env.scripts`) |
 
-The passwords in `database/create_db_users.js` and `.env.example` are for local development only.
-`.env` is excluded from Git.
+**Main libraries:** express 4.22, mongodb (official driver) 7.10, bcryptjs 2.4, jsonwebtoken 9.0, express-validator 7.3,
+express-mongo-sanitize 2.2, express-rate-limit 7.5, helmet 8.3, cors 2.8
 
 ## API endpoints
-| Resource | Endpoints | Roles |
+
+Every endpoint starts with `/api`. All except register, login and health need the header `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Roles |
 | --- | --- | --- |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public |
-| Users | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id/status` | Administrator |
-| Opportunities | `GET /api/opportunities`, `GET /api/opportunities/:id` | All logged-in users |
-| Opportunities | `POST /api/opportunities`, `PATCH /api/opportunities/:id`, `DELETE /api/opportunities/:id` | Administrator, Coordinator |
-| Applications | `POST /api/applications`, `GET /api/applications/my`, `PATCH /api/applications/:id/withdraw` | Student |
-| Applications | `GET /api/applications`, `GET /api/applications/:id`, `PATCH /api/applications/:id/status`, `POST /api/applications/:id/approve` | Administrator, Coordinator |
-| Placements | `GET /api/placements/my`, `GET /api/placements/:id`, `PATCH /api/placements/:id/status`, `GET /api/placements/:id/reports` | Owner, assigned supervisor, staff |
-| Progress reports | `POST /api/progress-reports`, `PATCH /api/progress-reports/:id/feedback` | Student, supervisors |
-| Evaluations | `POST /api/evaluations`, `GET /api/evaluations/placement/:placementId` | Company supervisor, owner, staff |
-| Audit logs | `GET /api/audit-logs` | Administrator |
+| POST | `/auth/register`, `/auth/login` | Public |
+| PATCH | `/auth/password` | Any logged-in user |
+| GET | `/students/me` | Student |
+| PATCH | `/students/me` | Student |
+| GET, POST | `/users` | Administrator |
+| PATCH | `/users/:id/status`, `/users/:id/role` | Administrator |
+| GET | `/users/supervisors` | Administrator, coordinator |
+| GET | `/companies` | Any logged-in user (verified companies only, except staff) |
+| GET | `/companies/mine` | Company supervisor |
+| POST | `/companies` | Administrator, coordinator |
+| PATCH | `/companies/:id` | Administrator, coordinator (only an administrator can verify) |
+| GET | `/opportunities`, `/opportunities/:id` | Any logged-in user (open ones only, except staff and the posting company) |
+| GET | `/opportunities?scope=company` | Company supervisor (own company) |
+| POST | `/opportunities` | Administrator, coordinator, company supervisor |
+| PATCH, DELETE | `/opportunities/:id` | Administrator, coordinator, company supervisor (own company) |
+| POST | `/applications` | Student |
+| GET | `/applications/my` | Student |
+| GET | `/applications` | Administrator, coordinator |
+| GET | `/applications/:id` | Administrator, coordinator, owner |
+| PATCH | `/applications/:id/status` | Administrator, coordinator |
+| POST | `/applications/:id/approve` | Administrator, coordinator (transaction) |
+| PATCH | `/applications/:id/withdraw` | Owner |
+| GET | `/placements/my` | Student, company supervisor |
+| GET | `/placements` | Administrator, coordinator, academic supervisor (assigned students only) |
+| GET | `/placements/:id`, `/placements/:id/reports` | Owner, assigned supervisors, staff |
+| PATCH | `/placements/:id/status` | Administrator, coordinator, assigned company supervisor |
+| PATCH | `/placements/:id/supervisors` | Administrator, coordinator |
+| POST | `/progress-reports` | Student |
+| PATCH | `/progress-reports/:id` | Owner (drafts and returned reports) |
+| PATCH | `/progress-reports/:id/feedback` | Assigned supervisors |
+| POST | `/evaluations` | Assigned company supervisor |
+| PATCH | `/evaluations/:id` | Author (drafts) |
+| GET | `/evaluations/placement/:placementId` | Owner, assigned company supervisor, staff |
+| GET | `/stats/overview`, `/stats/cluster` | Administrator, coordinator |
+| GET | `/audit-logs` | Administrator |
+| GET | `/health` | Public |
+
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| `Port 27017 is already used by another program` | Another MongoDB is running. Press `Ctrl+C` in its Terminal window, or run `brew services stop mongodb-community@8.0`. |
+| `Could not connect to MongoDB` | Run `npm run db:start`, then `npm run db:status`. One member must be PRIMARY. |
+| `"mongod" was not found` | Install MongoDB (step 1) and open a new Terminal window. |
+| A member does not start because of a TLS certificate error | Run `npm run db:reset`, then `IMS_TLS=off npm run setup` to set up without TLS. |
+| `Too many failed login attempts` | Restart the application, or wait 15 minutes. |
+| `Port 3000 is already in use` | The application is already running in another Terminal, or set another `PORT` in `.env`. |
+| Passwords lost (`.env.scripts` deleted) | Run `npm run db:reset` and then `npm run setup`. This deletes the local data. |

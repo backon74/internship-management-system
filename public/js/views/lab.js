@@ -1,13 +1,19 @@
 // Concurrency Lab: fires real simultaneous requests at the API to demonstrate
 // (1) the approve transaction + conditional update under contention and (2) optimistic locking.
-import { api, request } from '../api.js';
-import { html, mount, $, icon, status, toastError, setLoading, pretty } from '../ui.js';
+// A third panel follows the replica set live, for the failover demonstration.
+import { api, request, session } from '../api.js';
+import { html, mount, $, icon, status, toast, toastError, setLoading } from '../ui.js';
 
 export async function render({ el }) {
-  const [opps, sups] = await Promise.all([
+  const [opps, sups, academics, queue] = await Promise.all([
     api.get('/opportunities?status=open&limit=50'),
-    api.get('/users/supervisors?role=company_supervisor')
+    api.get('/users/supervisors?role=company_supervisor'),
+    api.get('/users/supervisors?role=academic_supervisor'),
+    api.get('/applications?status=pending&limit=100')
   ]);
+  // Start with the opportunity that has the most applicants competing for its seats.
+  const pressure = (o) => queue.data.filter((a) => a.opportunityId === o._id).length / Math.max(1, o.availablePositions);
+  opps.data.sort((a, b) => pressure(b) - pressure(a));
 
   mount(el, html`
     <div class="page-head">
@@ -21,7 +27,7 @@ export async function render({ el }) {
         <p>Approves every pending application of one opportunity <b>at the same time</b>. Each approval is a transaction whose step 2 only
           matches when <span class="mono">availablePositions &gt; 0</span>. Losers get <span class="mono">409</span> and their step 1 is rolled back.</p>
         <div class="field"><label>Opportunity</label><select id="race-opp">
-          ${opps.data.map((o) => html`<option value="${o._id}" ${o.title.startsWith('Race Test') ? 'selected' : ''}>${o.title} · ${o.availablePositions} seat(s)</option>`)}</select></div>
+          ${opps.data.map((o) => html`<option value="${o._id}">${o.title} · ${o.availablePositions} seat(s)</option>`)}</select></div>
         <div class="seat-meter" id="seats"></div>
         <div class="lanes" id="race-lanes"></div>
         <button class="btn dark" id="race-go">${icon('zap')} Fire simultaneous approvals</button>
@@ -36,6 +42,13 @@ export async function render({ el }) {
         <div class="lanes" id="lock-lanes"></div>
         <button class="btn dark" id="lock-go">${icon('users')} Send both updates at once</button>
         <div id="lock-result"></div>
+      </section>
+      <section class="lab lab-wide">
+        <h3>${icon('database')} Replica set, live</h3>
+        <p>Three copies of the database. Run <span class="mono">npm run demo:failover</span> in a Terminal to crash the primary:
+          the other two elect a new one within seconds and this page keeps working.</p>
+        <div class="members" id="members"></div>
+        <div class="muted mono" style="font-size:11px" id="cluster-note">Checking…</div>
       </section>
     </div>
     <div class="callout" style="margin-top:18px">${icon('terminal')}<div>Every request also appears in the dark dock below. Click one to see the exact JSON MongoDB returned through the API.</div></div>`);
@@ -67,16 +80,43 @@ export async function render({ el }) {
       <div class="lane" data-who="${w}"><span class="who">${w}</span><div class="lane-track"><div class="lane-run"></div></div><span class="res">ready</span></div>`)}`);
   }
 
+  // Follows the replica set every second, until the user leaves this page.
+  const token = session.get().token;
+  let lastPrimary = null;
+  (async function follow() {
+    while (el.isConnected) {
+      const slow = setTimeout(() => { $('#cluster-note', el).textContent = 'Election in progress: waiting for a new primary…'; }, 900);
+      const t0 = performance.now();
+      try {
+        const res = await fetch('/api/stats/cluster', { headers: { Authorization: `Bearer ${token}` } }); // not shown in the request dock
+        if (res.status === 401) { clearTimeout(slow); return; }
+        if (!res.ok) throw new Error();
+        const c = await res.json();
+        mount($('#members', el), html`${c.members.map((m) => html`<div class="member m-${m.state.toLowerCase()}"><b>${m.state}</b><span class="mono">${m.host}</span></div>`)}`);
+        const changed = lastPrimary && c.primary && c.primary !== lastPrimary;
+        if (changed) toast(`Failover complete. New primary: ${c.primary}`, { code: 'DB' });
+        if (c.primary) lastPrimary = c.primary;
+        $('#cluster-note', el).textContent = `Replica set ${c.name} · primary ${c.primary || 'being elected…'} · answered in ${Math.round(performance.now() - t0)} ms`;
+      } catch { $('#cluster-note', el).textContent = 'No primary yet, trying again…'; }
+      clearTimeout(slow);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  })();
+
   let pending = [];
   raceSel.addEventListener('change', async () => { $('#race-result', el).innerHTML = ''; await seats(); pending = await raceApps(); });
   await seats(); pending = await raceApps(); await lockApps();
 
   $('#race-go', el).addEventListener('click', async (e) => {
     const btn = e.currentTarget;
-    if (!pending.length || !sups.data.length) return;
+    if (!pending.length || !academics.data.length) return;
     setLoading(btn, true);
     pending.forEach((a) => { const l = el.querySelector(`[data-lane="${a._id}"]`); l.className = 'lane go'; $('.res', l).textContent = 'in flight…'; });
-    const body = (a) => ({ version: a.version, supervisorId: sups.data[0]._id, startDate: '2027-02-01', endDate: '2027-04-30' });
+    const companyId = opps.data.find((o) => o._id === raceSel.value).companyId;
+    const supervisor = sups.data.find((s) => s.companyId === companyId);
+    if (!supervisor) { setLoading(btn, false); toast('This company has no supervisor account yet.', { kind: 'err' }); return; }
+    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const body = (a) => ({ version: a.version, supervisorId: supervisor._id, academicSupervisorId: academics.data[0]._id, startDate: day(30), endDate: day(114) });
     // All requests leave the browser in the same tick.
     const results = await Promise.all(pending.map((a) => request('POST', `/applications/${a._id}/approve`, body(a))));
     await new Promise((r) => setTimeout(r, 650)); // let the lanes finish animating

@@ -133,13 +133,13 @@ export async function render({ el }) {
       if (b.dataset.save) {
         setLoading(b, true);
         const body = { ...read(), status: b.dataset.save === 'open' ? 'open' : (editing && editing.status !== 'draft' ? editing.status : 'draft') };
-        if (editing) await api.patch(`/opportunities/${editing._id}`, body); else await api.post('/opportunities', body);
+        if (editing) await api.patch(`/opportunities/${editing._id}`, { ...body, version: editing.version }); else await api.post('/opportunities', body);
         toast(editing ? 'Posting updated.' : body.status === 'open' ? 'Posting published. Students can apply now.' : 'Draft saved.', { code: editing ? 200 : 201 });
         setLoading(b, false); reset(); await load();
       }
       if (b.dataset.act === 'reset') reset();
       if (b.dataset.edit) startEdit(rows.find((o) => o._id === b.dataset.edit));
-      if (b.dataset.publish) { setLoading(b, true); await api.patch(`/opportunities/${b.dataset.publish}`, { status: 'open' }); toast('Posting published.', { code: 200 }); await load(); }
+      if (b.dataset.publish) { setLoading(b, true); await api.patch(`/opportunities/${b.dataset.publish}`, { status: 'open', version: rows.find((o) => o._id === b.dataset.publish).version }); toast('Posting published.', { code: 200 }); await load(); }
       if (b.dataset.closePost) {
         const draft = b.dataset.draft === 'true';
         const ok = await openModal({
@@ -151,7 +151,7 @@ export async function render({ el }) {
         });
         if (ok) { await api.del(`/opportunities/${b.dataset.closePost}`); toast(draft ? 'Draft deleted.' : 'Posting closed.', { code: 200 }); await load(); }
       }
-    } catch (err) { setLoading(b, false); showFieldErrors(form, err); toastError(err); }
+    } catch (err) { setLoading(b, false); showFieldErrors(form, err); toastError(err); if (err.status === 409) { reset(); await load(); } }
   });
 
   reset();

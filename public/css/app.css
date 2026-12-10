@@ -1046,3 +1046,14 @@ tbody tr:hover { background: #111; }
 .ring { flex: none; }
 .ring b { font-size: 22px; }
 .bar-row { grid-template-columns: 160px 1fr 40px; }
+
+/* ───────────────────────── Replica set panel (Concurrency Lab) ───────────────────────── */
+.lab-wide { grid-column: 1 / -1; }
+.members { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 4px 0 12px; min-height: 64px; }
+.member { border: 1px solid var(--line); padding: 14px 16px; background: var(--panel); transition: background .3s, color .3s, border-color .3s; }
+.member b { display: block; font-family: var(--display); font-size: 15px; letter-spacing: .02em; }
+.member span { font-size: 11.5px; color: var(--muted); }
+.member.m-primary { background: var(--white); color: var(--black); border-color: var(--white); }
+.member.m-primary span { color: #444; }
+.member.m-down { border-style: dashed; color: var(--muted); background: transparent; }
+.member.m-down b { text-decoration: line-through; }

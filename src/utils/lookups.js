@@ -32,7 +32,7 @@ const opportunityLookup = (localField = 'opportunityId', as = 'opportunity') => 
       pipeline: [
         { $match: { $expr: { $eq: ['$_id', '$$oid'] } } },
         { $lookup: { from: 'companies', localField: 'companyId', foreignField: '_id', as: 'c', pipeline: [{ $project: { companyName: 1 } }] } },
-        { $project: { title: 1, status: 1, availablePositions: 1, location: 1, companyName: { $first: '$c.companyName' } } }
+        { $project: { title: 1, status: 1, availablePositions: 1, location: 1, companyId: 1, companyName: { $first: '$c.companyName' } } }
       ],
       as
     }

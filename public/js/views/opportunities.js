@@ -52,7 +52,7 @@ export async function render(ctx) {
             ${user.role === 'student' ? html`<button class="btn dark sm" data-act="apply" data-id="${o._id}" data-title="${o.title}">${icon('send')} Apply</button>` : ''}
             ${staff ? html`
               <button class="btn sm" data-act="edit" data-id="${o._id}">${icon('edit')} Edit</button>
-              ${o.status === 'draft' ? html`<button class="btn lime sm" data-act="publish" data-id="${o._id}">Publish</button>` : ''}
+              ${o.status === 'draft' ? html`<button class="btn lime sm" data-act="publish" data-id="${o._id}" data-v="${o.version}">Publish</button>` : ''}
               <span class="spacer"></span>
               ${o.status !== 'closed' ? html`<button class="btn danger sm" data-act="delete" data-id="${o._id}" data-draft="${o.status === 'draft'}">${icon(o.status === 'draft' ? 'x' : 'archive')} ${o.status === 'draft' ? 'Delete' : 'Archive'}</button>` : ''}` : ''}
           </div>
@@ -79,7 +79,7 @@ export async function render(ctx) {
       if (b.dataset.act === 'edit') { if (await editModal(list._data.find((o) => o._id === id), companies)) load(); }
       if (b.dataset.act === 'publish') {
         setLoading(b, true);
-        await api.patch(`/opportunities/${id}`, { status: 'open' });
+        await api.patch(`/opportunities/${id}`, { status: 'open', version: Number(b.dataset.v) });
         toast('Opportunity published.', { code: 200 }); load();
       }
       if (b.dataset.act === 'delete') {
@@ -94,7 +94,7 @@ export async function render(ctx) {
         });
         if (ok) { const r = await api.del(`/opportunities/${id}`); toast(r.message, { code: 200 }); load(); }
       }
-    } catch (err) { setLoading(b, false); toastError(err); }
+    } catch (err) { setLoading(b, false); toastError(err); if (err.status === 409) load(); }
   });
 
   await load();
@@ -117,19 +117,20 @@ function applyModal(id, title) {
     onMount: (o, close) => {
       const form = $('#apply-form', o);
       $('[data-ok]', o).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
         const d = formData(form);
         const body = { opportunityId: id, coverLetter: d.coverLetter };
         if (d.fileName) {
           body.documents = [{ fileName: d.fileName, contentType: d.fileName.toLowerCase().endsWith('.docx')
             ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf' }];
         }
-        setLoading(e.currentTarget, true);
+        setLoading(btn, true);
         try {
           await api.post('/applications', body);
           toast('Application submitted.', { code: 201 });
           close(true);
         } catch (err) {
-          setLoading(e.currentTarget, false);
+          setLoading(btn, false);
           if (err.details) showFieldErrors(form, { details: err.details.map((x) => ({ ...x, field: x.field.startsWith('documents') ? 'fileName' : x.field })) });
           toastError(err);
         }
@@ -171,12 +172,13 @@ function editModal(opp, companies) {
         const d = formData(form);
         d.requiredSkills = (d.requiredSkills || '').split(',').map((s) => s.trim()).filter(Boolean);
         ['durationWeeks', 'availablePositions'].forEach((k) => { if (d[k] !== undefined) d[k] = Number(d[k]); });
-        setLoading(e.currentTarget, true);
+        const btn = e.currentTarget;
+        setLoading(btn, true);
         try {
-          if (opp) await api.patch(`/opportunities/${opp._id}`, d); else await api.post('/opportunities', d);
+          if (opp) await api.patch(`/opportunities/${opp._id}`, { ...d, version: opp.version }); else await api.post('/opportunities', d);
           toast(opp ? 'Opportunity updated.' : 'Opportunity created.', { code: opp ? 200 : 201 });
           close(true);
-        } catch (err) { setLoading(e.currentTarget, false); showFieldErrors(form, err); toastError(err); }
+        } catch (err) { setLoading(btn, false); showFieldErrors(form, err); toastError(err); if (err.status === 409) close(true); }
       });
     }
   });

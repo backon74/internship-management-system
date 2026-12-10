@@ -48,7 +48,12 @@ export async function request(method, path, body) {
 
 // High-level request: throws ApiError for anything that is not 2xx.
 async function call(method, path, body) {
-  const { status, data } = await request(method, path, body);
+  let { status, data } = await request(method, path, body);
+  // 503 = the database is electing a new primary. Reading again is always safe, so try for a few seconds.
+  for (let i = 0; status === 503 && method === 'GET' && i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    ({ status, data } = await request(method, path, body));
+  }
   if (status < 200 || status >= 300) {
     throw new ApiError(status, (data && data.error) || `Request failed (${status}).`, data && data.details);
   }

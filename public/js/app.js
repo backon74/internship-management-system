@@ -1,6 +1,6 @@
 // Application shell: session handling, role-based navigation, hash router and the request inspector dock.
 import { api, request, session, onCall, calls, setUnauthorizedHandler } from './api.js';
-import { html, raw, mount, $, icon, avatar, roleLabel, toast, esc } from './ui.js';
+import { html, raw, mount, $, icon, avatar, roleLabel, toast, toastError, esc, openModal, formData, showFieldErrors, setLoading } from './ui.js';
 import { renderLogin } from './views/login.js';
 import * as dashboard from './views/dashboard.js';
 import * as opportunities from './views/opportunities.js';
@@ -77,6 +77,27 @@ function logout(message) {
 }
 setUnauthorizedHandler(() => logout('Your session has expired or the account was deactivated.'));
 
+// Changing the password cancels every token of the account, so the user signs in again afterwards.
+function passwordModal() {
+  openModal({
+    title: 'Change password', subtitle: 'You will be signed out on every device.',
+    body: html`<form id="pw-form" novalidate>
+      <div class="field"><label>Current password</label><input name="currentPassword" type="password" autocomplete="current-password"></div>
+      <div class="field"><label>New password <span class="mono">8+ chars, upper, lower, digit</span></label><input name="newPassword" type="password" autocomplete="new-password"></div>
+    </form>`,
+    foot: html`<button class="btn" data-close>Cancel</button><button class="btn dark" data-ok>${icon('check')} Change password</button>`,
+    onMount: (o, close) => {
+      const form = $('#pw-form', o);
+      form.addEventListener('submit', (e) => { e.preventDefault(); $('[data-ok]', o).click(); });
+      $('[data-ok]', o).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        setLoading(btn, true);
+        try { await api.patch('/auth/password', formData(form)); close(true); logout(); toast('Password changed. Please sign in again.', { code: 200 }); } catch (err) { setLoading(btn, false); showFieldErrors(form, err); toastError(err); }
+      });
+    }
+  });
+}
+
 function shell(user) {
   const nav = NAV[user.role] || [];
   mount(app, html`
@@ -93,6 +114,7 @@ function shell(user) {
         <div class="nav-label">Session</div>
         <nav class="nav">
           <a href="#" data-action="toggle-inspector">${icon('terminal')}<span>Request inspector</span></a>
+          <a href="#" data-action="password">${icon('lock')}<span>Change password</span></a>
           <a href="#" data-action="logout">${icon('logout')}<span>Sign out</span></a>
         </nav>
         <div class="sidebar-foot">
@@ -123,6 +145,7 @@ function shell(user) {
     const a = e.target.closest('[data-action]');
     if (!a) return;
     if (a.dataset.action === 'logout') { e.preventDefault(); logout(); }
+    if (a.dataset.action === 'password') { e.preventDefault(); passwordModal(); }
     if (a.dataset.action === 'toggle-inspector') { e.preventDefault(); toggleInspector(); }
     if (a.dataset.action === 'call') { e.preventDefault(); toggleInspector(Number(a.dataset.id)); }
   });
@@ -142,7 +165,7 @@ async function pingHealth() {
     const res = await fetch('/api/health');
     const ms = Math.round(performance.now() - t0);
     el.className = `db-status ${res.ok ? 'ok' : 'down'}`;
-    mount(el, html`<span class="dot"></span><div>${res.ok ? 'API connected' : 'API error'}<small>replica set rs0 · ${ms} ms</small></div>`);
+    mount(el, html`<span class="dot"></span><div>${res.ok ? 'API connected' : 'Waiting for database'}<small>replica set rs0 · ${ms} ms</small></div>`);
   } catch {
     el.className = 'db-status down';
     mount(el, html`<span class="dot"></span><div>API offline<small>start with npm start</small></div>`);

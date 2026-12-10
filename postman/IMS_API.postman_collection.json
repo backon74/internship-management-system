@@ -1,12 +1,114 @@
 {
   "info": {
-    "name": "Internship Management API - Test Suite",
-    "description": "Run `npm run prepare-data` before each run. Always run folder 1 (logins) first; it saves the tokens the other folders use.",
+    "name": "Internship Management System - API tests",
+    "description": "Run `npm run prepare-data` before each run. Folder 1 (logins) must run first: it saves the tokens the other folders use.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Dates are calculated from today, so the tests never go out of date.",
+          "const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);",
+          "pm.collectionVariables.set('startDate', day(30));",
+          "pm.collectionVariables.set('endDate', day(114));",
+          "pm.collectionVariables.set('deadline', day(40));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "password",
+      "value": "Test@1234"
+    },
+    {
+      "key": "forgedToken",
+      "value": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDA0NGMifQ."
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "coordinatorToken",
+      "value": ""
+    },
+    {
+      "key": "studentToken",
+      "value": ""
+    },
+    {
+      "key": "academicToken",
+      "value": ""
+    },
+    {
+      "key": "companyToken",
+      "value": ""
+    },
+    {
+      "key": "company2Token",
+      "value": ""
+    },
+    {
+      "key": "tempToken",
+      "value": ""
+    },
+    {
+      "key": "newOpportunityId",
+      "value": ""
+    },
+    {
+      "key": "newApplicationId",
+      "value": ""
+    },
+    {
+      "key": "newReportId",
+      "value": ""
+    },
+    {
+      "key": "newEvaluationId",
+      "value": ""
+    },
+    {
+      "key": "newCompanyId",
+      "value": ""
+    },
+    {
+      "key": "newUserId",
+      "value": ""
+    },
+    {
+      "key": "newPlacementId",
+      "value": ""
+    },
+    {
+      "key": "seatsBefore",
+      "value": ""
+    },
+    {
+      "key": "startDate",
+      "value": ""
+    },
+    {
+      "key": "endDate",
+      "value": ""
+    },
+    {
+      "key": "deadline",
+      "value": ""
+    }
+  ],
   "item": [
     {
       "name": "1. Login (run first)",
+      "description": "Saves one token per role for the other folders.",
       "item": [
         {
           "name": "Health check",
@@ -16,7 +118,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Database is connected\", () => pm.expect(r.database).to.eql(\"connected\"));"
                 ]
               }
             }
@@ -36,7 +140,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) { pm.collectionVariables.set('adminToken', pm.response.json().token); }"
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('adminToken', r.token);"
                 ]
               }
             }
@@ -52,7 +157,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"administrator.11@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"nadia.alhashimi@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -70,7 +175,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) { pm.collectionVariables.set('coordinatorToken', pm.response.json().token); }"
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('coordinatorToken', r.token);"
                 ]
               }
             }
@@ -86,7 +192,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"coordinator.12@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"mona.alrashed@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -96,7 +202,7 @@
           }
         },
         {
-          "name": "Login - Student 1",
+          "name": "Login - Student (Maryam)",
           "event": [
             {
               "listen": "test",
@@ -104,7 +210,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) { pm.collectionVariables.set('studentToken', pm.response.json().token); }"
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('studentToken', r.token);"
                 ]
               }
             }
@@ -120,7 +227,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student.1@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"maryam.alsayed@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -130,7 +237,7 @@
           }
         },
         {
-          "name": "Login - Academic Supervisor",
+          "name": "Login - Academic supervisor",
           "event": [
             {
               "listen": "test",
@@ -138,7 +245,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) { pm.collectionVariables.set('academicToken', pm.response.json().token); }"
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('academicToken', r.token);"
                 ]
               }
             }
@@ -154,7 +262,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"academic_supervisor.13@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"samir.haddad@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -164,7 +272,7 @@
           }
         },
         {
-          "name": "Login - Company Supervisor",
+          "name": "Login - Company supervisor (Dilmun)",
           "event": [
             {
               "listen": "test",
@@ -172,7 +280,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) { pm.collectionVariables.set('companyToken', pm.response.json().token); }"
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('companyToken', r.token);"
                 ]
               }
             }
@@ -188,7 +297,42 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"company_supervisor.18@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"fatima.albinali@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login - Company supervisor (Saffron)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('company2Token', r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"grace.fernandez@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -201,16 +345,19 @@
     },
     {
       "name": "2. CRUD",
+      "description": "Create, read, update and delete on all nine collections.",
       "item": [
         {
-          "name": "CREATE - Register a new student (public)",
+          "name": "CREATE - Register a student (users + students)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Role is student\", () => pm.expect(r.role).to.eql(\"student\"));"
                 ]
               }
             }
@@ -226,7 +373,7 @@
             "url": "{{baseUrl}}/api/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"New Student\",\n  \"email\": \"new.student@example.edu\",\n  \"password\": \"NewStudent2026\",\n  \"studentNumber\": \"AUB202699\",\n  \"major\": \"Computer Science\",\n  \"academicYear\": \"Year 3\",\n  \"skills\": [\n    \"Node.js\",\n    \"MongoDB\"\n  ]\n}",
+              "raw": "{\n  \"fullName\": \"Test Student\",\n  \"email\": \"new.student@example.edu\",\n  \"password\": \"Test@1234\",\n  \"studentNumber\": \"TEST2026001\",\n  \"major\": \"Computer Science\",\n  \"academicYear\": \"Year 2\",\n  \"skills\": [\n    \"Python\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -236,7 +383,72 @@
           }
         },
         {
-          "name": "CREATE - Coordinator creates opportunity",
+          "name": "READ - Student profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Own profile\", () => pm.expect(r.studentNumber).to.eql(\"S2026001\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/me"
+          }
+        },
+        {
+          "name": "UPDATE - Student profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Skills saved\", () => pm.expect(r.profile.skills.length).to.eql(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skills\": [\n    \"JavaScript\",\n    \"Node.js\",\n    \"MongoDB\",\n    \"Docker\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "CREATE - Company",
           "event": [
             {
               "listen": "test",
@@ -244,7 +456,115 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('newOpportunityId', pm.response.json().opportunity._id); }"
+                  "const r = pm.response.json();",
+                  "pm.test(\"Starts unverified\", () => pm.expect(r.company.isVerified).to.eql(false));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newCompanyId', r.company._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Postman Test Company\",\n  \"industry\": \"Software\",\n  \"contactEmail\": \"hr@test.example\",\n  \"address\": {\n    \"city\": \"Manama\",\n    \"country\": \"Bahrain\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "UPDATE - Administrator verifies the company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Verified\", () => pm.expect(r.company.isVerified).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies/{{newCompanyId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "READ - Companies with opportunity counts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"One match\", () => pm.expect(r.total).to.eql(1));",
+                  "pm.test(\"Counts are joined\", () => pm.expect(r.data[0].opportunityCount).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies?search=Dilmun"
+          }
+        },
+        {
+          "name": "CREATE - Opportunity (draft)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Starts as draft\", () => pm.expect(r.opportunity.status).to.eql(\"draft\"));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newOpportunityId', r.opportunity._id);"
                 ]
               }
             }
@@ -264,7 +584,7 @@
             "url": "{{baseUrl}}/api/opportunities",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"companyId\": \"000000000000000000000bb8\",\n  \"title\": \"Postman Test Cloud Intern\",\n  \"description\": \"Help the cloud team maintain MongoDB and Node.js services.\",\n  \"requiredSkills\": [\n    \"Node.js\",\n    \"MongoDB\"\n  ],\n  \"location\": \"Manama / Hybrid\",\n  \"durationWeeks\": 10,\n  \"applicationDeadline\": \"2027-01-10\",\n  \"availablePositions\": 2,\n  \"status\": \"draft\"\n}",
+              "raw": "{\n  \"companyId\": \"000000000000000000000bb8\",\n  \"title\": \"Postman Test Intern\",\n  \"description\": \"Opportunity created by the automated tests.\",\n  \"requiredSkills\": [\n    \"MongoDB\"\n  ],\n  \"location\": \"Manama / Hybrid\",\n  \"durationWeeks\": 12,\n  \"applicationDeadline\": \"{{deadline}}\",\n  \"availablePositions\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -274,14 +594,17 @@
           }
         },
         {
-          "name": "READ - Student browses open opportunities",
+          "name": "READ - Student searches open opportunities",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Only open ones\", () => pm.expect(r.data.every(o => o.status === 'open')).to.be.true);",
+                  "pm.test(\"Results returned\", () => pm.expect(r.total).to.be.above(3));"
                 ]
               }
             }
@@ -294,18 +617,21 @@
                 "value": "Bearer {{studentToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/opportunities?search=Intern&limit=5"
+            "url": "{{baseUrl}}/api/opportunities?search=intern&limit=50"
           }
         },
         {
-          "name": "UPDATE - Coordinator updates opportunity",
+          "name": "UPDATE - Opportunity",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Updated\", () => pm.expect(r.opportunity.durationWeeks).to.eql(14));",
+                  "pm.test(\"Version raised\", () => pm.expect(r.opportunity.version).to.eql(2));"
                 ]
               }
             }
@@ -325,7 +651,7 @@
             "url": "{{baseUrl}}/api/opportunities/{{newOpportunityId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"availablePositions\": 4,\n  \"location\": \"Manama / On-site\"\n}",
+              "raw": "{\n  \"version\": 1,\n  \"durationWeeks\": 14\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -335,14 +661,16 @@
           }
         },
         {
-          "name": "DELETE - Coordinator deletes draft opportunity",
+          "name": "DELETE - Draft opportunity (hard delete)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Deleted\", () => pm.expect(r.message).to.include('permanently deleted'));"
                 ]
               }
             }
@@ -359,14 +687,16 @@
           }
         },
         {
-          "name": "DELETE - Coordinator archives published opportunity",
+          "name": "DELETE - Published opportunity (archived instead)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Archived\", () => pm.expect(r.message).to.include('archived'));"
                 ]
               }
             }
@@ -379,11 +709,11 @@
                 "value": "Bearer {{coordinatorToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fa9"
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fb1"
           }
         },
         {
-          "name": "CREATE - Student submits application",
+          "name": "CREATE - Company supervisor posts an internship",
           "event": [
             {
               "listen": "test",
@@ -391,7 +721,75 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('newApplicationId', pm.response.json().application._id); }"
+                  "const r = pm.response.json();",
+                  "pm.test(\"Own company is used, not the one sent\", () => pm.expect(r.opportunity.companyId).to.eql(\"000000000000000000000bb8\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Posting\",\n  \"description\": \"Posting created by a company supervisor.\",\n  \"location\": \"Remote\",\n  \"durationWeeks\": 8,\n  \"applicationDeadline\": \"{{deadline}}\",\n  \"availablePositions\": 1,\n  \"status\": \"open\",\n  \"companyId\": \"000000000000000000000bbd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "READ - Company supervisor's postings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Own company only\", () => pm.expect(r.data.every(o => o.companyId === '000000000000000000000bb8')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities?scope=company"
+          }
+        },
+        {
+          "name": "CREATE - Application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Pending\", () => pm.expect(r.application.status).to.eql(\"pending\"));",
+                  "pm.test(\"Version 1\", () => pm.expect(r.application.version).to.eql(1));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newApplicationId', r.application._id);"
                 ]
               }
             }
@@ -411,7 +809,7 @@
             "url": "{{baseUrl}}/api/applications",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"opportunityId\": \"000000000000000000000fac\",\n  \"coverLetter\": \"I am interested in this internship because I have worked with MongoDB.\",\n  \"documents\": [\n    {\n      \"fileName\": \"cv_student1.pdf\",\n      \"contentType\": \"application/pdf\"\n    }\n  ]\n}",
+              "raw": "{\n  \"opportunityId\": \"000000000000000000000fae\",\n  \"coverLetter\": \"I would like to apply.\",\n  \"documents\": [\n    {\n      \"fileName\": \"cv_maryam.pdf\",\n      \"contentType\": \"application/pdf\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -421,14 +819,16 @@
           }
         },
         {
-          "name": "READ - Student views own applications",
+          "name": "READ - Own applications",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Two applications\", () => pm.expect(r.total).to.eql(2));"
                 ]
               }
             }
@@ -445,38 +845,16 @@
           }
         },
         {
-          "name": "UPDATE - Student withdraws application (soft delete)",
+          "name": "UPDATE - Withdraw application (soft delete)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/applications/{{newApplicationId}}/withdraw"
-          }
-        },
-        {
-          "name": "UPDATE - Company supervisor starts placement",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Withdrawn\", () => pm.expect(r.application.status).to.eql(\"withdrawn\"));"
                 ]
               }
             }
@@ -490,10 +868,89 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{companyToken}}"
+                "value": "Bearer {{studentToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/placements/000000000000000000001770/status",
+            "url": "{{baseUrl}}/api/applications/{{newApplicationId}}/withdraw",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "UPDATE - Coordinator reviews an application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Under review\", () => pm.expect(r.application.status).to.eql(\"under_review\"));",
+                  "pm.test(\"Version raised\", () => pm.expect(r.application.version).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013a9/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"under_review\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "UPDATE - Company supervisor starts a placement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Active\", () => pm.expect(r.placement.status).to.eql(\"active\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{company2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/000000000000000000001781/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"active\"\n}",
@@ -506,7 +963,74 @@
           }
         },
         {
-          "name": "CREATE - Student submits progress report",
+          "name": "UPDATE - Coordinator reassigns the academic supervisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reassigned\", () => pm.expect(r.placement.academicSupervisorId).to.eql(\"000000000000000000000459\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/000000000000000000001782/supervisors",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicSupervisorId\": \"000000000000000000000459\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "READ - Student's placement with names",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"One placement\", () => pm.expect(r.total).to.eql(1));",
+                  "pm.test(\"Company joined\", () => pm.expect(r.data[0].company.companyName).to.eql(\"Dilmun Software House\"));",
+                  "pm.test(\"Academic supervisor joined\", () => pm.expect(r.data[0].academicSupervisor.fullName).to.eql(\"Dr. Samir Haddad\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/my"
+          }
+        },
+        {
+          "name": "CREATE - Progress report (draft)",
           "event": [
             {
               "listen": "test",
@@ -514,7 +1038,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('newReportId', pm.response.json().report._id); }"
+                  "const r = pm.response.json();",
+                  "pm.test(\"Draft\", () => pm.expect(r.report.status).to.eql(\"draft\"));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newReportId', r.report._id);"
                 ]
               }
             }
@@ -534,7 +1060,7 @@
             "url": "{{baseUrl}}/api/progress-reports",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placementId\": \"000000000000000000001770\",\n  \"reportPeriod\": \"Week 1\",\n  \"activities\": \"Set up the development environment and wrote the first API endpoint.\",\n  \"skillsLearned\": [\n    \"Express.js\",\n    \"Git\"\n  ],\n  \"challenges\": \"Understanding the existing code base.\"\n}",
+              "raw": "{\n  \"placementId\": \"00000000000000000000177c\",\n  \"reportPeriod\": \"Week 4\",\n  \"activities\": \"Implemented the notification service and wrote its unit tests.\",\n  \"status\": \"draft\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -544,14 +1070,94 @@
           }
         },
         {
-          "name": "READ - Student reads reports for own placement",
+          "name": "UPDATE - Edit the draft and submit it",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Submitted\", () => pm.expect(r.report.status).to.eql(\"submitted\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports/{{newReportId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challenges\": \"Learning the message queue.\",\n  \"status\": \"submitted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "UPDATE - Correct a returned report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Submitted again\", () => pm.expect(r.report.status).to.eql(\"submitted\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports/000000000000000000001b6e",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activities\": \"Built the form validation of the permit page on my own.\",\n  \"status\": \"submitted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "READ - Reports of a placement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Four reports\", () => pm.expect(r.total).to.eql(4));"
                 ]
               }
             }
@@ -564,7 +1170,7 @@
                 "value": "Bearer {{studentToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/placements/000000000000000000001770/reports"
+            "url": "{{baseUrl}}/api/placements/00000000000000000000177c/reports"
           }
         },
         {
@@ -575,7 +1181,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reviewed\", () => pm.expect(r.report.status).to.eql(\"reviewed\"));"
                 ]
               }
             }
@@ -595,7 +1203,7 @@
             "url": "{{baseUrl}}/api/progress-reports/{{newReportId}}/feedback",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"feedback\": \"Good start. Add more detail about testing next week.\",\n  \"status\": \"reviewed\"\n}",
+              "raw": "{\n  \"feedback\": \"Clear and detailed. Well done.\",\n  \"status\": \"reviewed\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -605,14 +1213,17 @@
           }
         },
         {
-          "name": "CREATE - Company supervisor submits evaluation",
+          "name": "CREATE - Evaluation (draft)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Mean score\", () => pm.expect(r.evaluation.totalScore).to.eql(87.67));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newEvaluationId', r.evaluation._id);"
                 ]
               }
             }
@@ -632,7 +1243,7 @@
             "url": "{{baseUrl}}/api/evaluations",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placementId\": \"000000000000000000001775\",\n  \"technicalSkillsScore\": 85,\n  \"communicationScore\": 80,\n  \"professionalismScore\": 90,\n  \"overallComments\": \"Reliable intern who learns quickly.\",\n  \"status\": \"submitted\"\n}",
+              "raw": "{\n  \"placementId\": \"00000000000000000000177c\",\n  \"technicalSkillsScore\": 88,\n  \"communicationScore\": 84,\n  \"professionalismScore\": 91,\n  \"overallComments\": \"Strong contribution to the permit page.\",\n  \"status\": \"draft\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -640,11 +1251,158 @@
               }
             }
           }
+        },
+        {
+          "name": "UPDATE - Submit the evaluation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Submitted\", () => pm.expect(r.evaluation.status).to.eql(\"submitted\"));",
+                  "pm.test(\"Score recalculated\", () => pm.expect(r.evaluation.totalScore).to.eql(89.67));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/evaluations/{{newEvaluationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicalSkillsScore\": 88,\n  \"communicationScore\": 90,\n  \"professionalismScore\": 91,\n  \"overallComments\": \"Strong contribution to the permit page.\",\n  \"status\": \"submitted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "READ - Student reads the evaluation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Score\", () => pm.expect(r.totalScore).to.eql(89.67));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/evaluations/placement/00000000000000000000177c"
+          }
+        },
+        {
+          "name": "READ - Statistics (aggregation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Totals\", () => pm.expect(r.totals.companies).to.be.above(11));",
+                  "pm.test(\"Averages\", () => pm.expect(r.evaluations.total).to.be.above(50));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/stats/overview"
+          }
+        },
+        {
+          "name": "READ - Replica set state",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Three members\", () => pm.expect(r.members.length).to.eql(3));",
+                  "pm.test(\"A primary exists\", () => pm.expect(r.primary).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/stats/cluster"
+          }
+        },
+        {
+          "name": "READ - Audit logs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Entries\", () => pm.expect(r.total).to.eql(10));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/audit-logs?limit=10"
+          }
         }
       ]
     },
     {
       "name": "3. RBAC tests",
+      "description": "Role checks (403), ownership checks (404) and missing tokens (401).",
       "item": [
         {
           "name": "RBAC 1 - No token",
@@ -666,7 +1424,7 @@
           }
         },
         {
-          "name": "RBAC 2 - Student tries to create opportunity",
+          "name": "RBAC 2 - Student creates an opportunity",
           "event": [
             {
               "listen": "test",
@@ -693,7 +1451,7 @@
             "url": "{{baseUrl}}/api/opportunities",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"companyId\": \"000000000000000000000bb8\",\n  \"title\": \"Fake Opportunity\",\n  \"description\": \"Students should not be able to do this.\",\n  \"location\": \"Manama\",\n  \"durationWeeks\": 8,\n  \"applicationDeadline\": \"2027-01-10\",\n  \"availablePositions\": 1\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -703,7 +1461,7 @@
           }
         },
         {
-          "name": "RBAC 3 - Student tries to list all applications",
+          "name": "RBAC 3 - Student lists all applications",
           "event": [
             {
               "listen": "test",
@@ -771,11 +1529,11 @@
                 "value": "Bearer {{studentToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001389"
+            "url": "{{baseUrl}}/api/applications/000000000000000000001395"
           }
         },
         {
-          "name": "RBAC 6 - Academic supervisor tries to change application status",
+          "name": "RBAC 6 - Academic supervisor changes an application",
           "event": [
             {
               "listen": "test",
@@ -799,7 +1557,7 @@
                 "value": "Bearer {{academicToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001398/status",
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b6/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"rejected\",\n  \"version\": 1\n}",
@@ -812,7 +1570,7 @@
           }
         },
         {
-          "name": "RBAC 7 - Company supervisor updates placement not assigned to them",
+          "name": "RBAC 7 - Company supervisor updates another company's placement",
           "event": [
             {
               "listen": "test",
@@ -836,7 +1594,7 @@
                 "value": "Bearer {{companyToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/placements/000000000000000000001771/status",
+            "url": "{{baseUrl}}/api/placements/00000000000000000000177e/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"completed\"\n}",
@@ -849,7 +1607,7 @@
           }
         },
         {
-          "name": "RBAC 8 - Student tries to read audit logs",
+          "name": "RBAC 8 - Student reads the audit logs",
           "event": [
             {
               "listen": "test",
@@ -873,14 +1631,16 @@
           }
         },
         {
-          "name": "RBAC 9 - Administrator reads audit logs",
+          "name": "RBAC 9 - Administrator reads the audit logs",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Denied attempts were logged\", () => pm.expect(r.total).to.be.above(3));"
                 ]
               }
             }
@@ -893,11 +1653,311 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/audit-logs?limit=10"
+            "url": "{{baseUrl}}/api/audit-logs?action=ACCESS_DENIED"
           }
         },
         {
-          "name": "RBAC 10 - Administrator deactivates Student 10",
+          "name": "RBAC 10 - Student opens a draft opportunity by its id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect([404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fad"
+          }
+        },
+        {
+          "name": "RBAC 11 - Academic supervisor sees assigned students only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"All are assigned to them\", () => pm.expect(r.total > 0 && r.data.every(p => p.academicSupervisorId === '000000000000000000000456')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{academicToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements"
+          }
+        },
+        {
+          "name": "RBAC 12 - Academic supervisor opens an unassigned placement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect([404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{academicToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/00000000000000000000177d"
+          }
+        },
+        {
+          "name": "RBAC 13 - Academic supervisor reviews an unassigned report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{academicToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports/000000000000000000001b71/feedback",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"Not mine\",\n  \"status\": \"reviewed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RBAC 14 - Company supervisor cannot see a student's draft report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Drafts are hidden\", () => pm.expect(r.data.filter(x => x.status === 'draft').length).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/00000000000000000000177d/reports"
+          }
+        },
+        {
+          "name": "RBAC 15 - Company supervisor edits another company's posting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect([404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000faa",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"durationWeeks\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RBAC 16 - Coordinator verifies a company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies/000000000000000000000bc2",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RBAC 17 - Coordinator changes a role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/000000000000000000000456/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RBAC 18 - Student sees verified companies only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"All verified\", () => pm.expect(r.data.every(c => c.isVerified)).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies"
+          }
+        },
+        {
+          "name": "RBAC 19 - User list never contains password hashes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"No hashes\", () => pm.expect(pm.response.text()).to.not.include('passwordHash'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        {
+          "name": "RBAC 20 - Administrator deactivates a student",
           "event": [
             {
               "listen": "test",
@@ -921,7 +1981,7 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/users/0000000000000000000003f1/status",
+            "url": "{{baseUrl}}/api/users/0000000000000000000003f8/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": false\n}",
@@ -934,7 +1994,7 @@
           }
         },
         {
-          "name": "RBAC 11 - Deactivated student tries to log in",
+          "name": "RBAC 21 - Deactivated student cannot log in",
           "event": [
             {
               "listen": "test",
@@ -957,7 +2017,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student.10@example.edu\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"zainab.alalawi@example.edu\",\n  \"password\": \"{{password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -967,7 +2027,7 @@
           }
         },
         {
-          "name": "RBAC 12 - Administrator reactivates Student 10",
+          "name": "RBAC 22 - Administrator reactivates the student",
           "event": [
             {
               "listen": "test",
@@ -991,7 +2051,7 @@
                 "value": "Bearer {{adminToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/users/0000000000000000000003f1/status",
+            "url": "{{baseUrl}}/api/users/0000000000000000000003f8/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": true\n}",
@@ -1007,6 +2067,7 @@
     },
     {
       "name": "4. Validation and injection",
+      "description": "Invalid input and attacks must never reach the database.",
       "item": [
         {
           "name": "VAL 1 - NoSQL injection in login",
@@ -1042,7 +2103,7 @@
           }
         },
         {
-          "name": "VAL 2 - Operator injection in query string",
+          "name": "VAL 2 - Operator injection in the query string",
           "event": [
             {
               "listen": "test",
@@ -1066,7 +2127,7 @@
           }
         },
         {
-          "name": "VAL 3 - Regex characters in search are treated as text",
+          "name": "VAL 3 - Regex characters are treated as text",
           "event": [
             {
               "listen": "test",
@@ -1074,7 +2135,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "pm.test('No results for literal .*', () => pm.expect(pm.response.json().total).to.eql(0));"
+                  "const r = pm.response.json();",
+                  "pm.test(\"No results for literal .*\", () => pm.expect(r.total).to.eql(0));"
                 ]
               }
             }
@@ -1084,7 +2146,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{coordinatorToken}}"
+                "value": "Bearer {{studentToken}}"
               }
             ],
             "url": "{{baseUrl}}/api/opportunities?search=.*"
@@ -1139,7 +2201,7 @@
                 "value": "Bearer {{coordinatorToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001398/status",
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b6/status",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"hired\",\n  \"version\": 1\n}",
@@ -1152,7 +2214,7 @@
           }
         },
         {
-          "name": "VAL 6 - Evaluation score out of range",
+          "name": "VAL 6 - Score out of range",
           "event": [
             {
               "listen": "test",
@@ -1179,7 +2241,7 @@
             "url": "{{baseUrl}}/api/evaluations",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placementId\": \"000000000000000000001775\",\n  \"technicalSkillsScore\": 150,\n  \"communicationScore\": 80,\n  \"professionalismScore\": 90,\n  \"overallComments\": \"Score test\"\n}",
+              "raw": "{\n  \"placementId\": \"00000000000000000000177d\",\n  \"technicalSkillsScore\": 150,\n  \"communicationScore\": 84,\n  \"professionalismScore\": 91,\n  \"overallComments\": \"Strong contribution to the permit page.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1189,7 +2251,7 @@
           }
         },
         {
-          "name": "VAL 7 - Register tries to set role administrator (mass assignment)",
+          "name": "VAL 7 - Mass assignment: register as administrator",
           "event": [
             {
               "listen": "test",
@@ -1197,7 +2259,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
-                  "pm.test('Role stays student', () => pm.expect(pm.response.json().role).to.eql('student'));"
+                  "const r = pm.response.json();",
+                  "pm.test(\"Role stays student\", () => pm.expect(r.role).to.eql(\"student\"));"
                 ]
               }
             }
@@ -1213,7 +2276,7 @@
             "url": "{{baseUrl}}/api/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Mass Assign\",\n  \"email\": \"mass.assign@example.edu\",\n  \"password\": \"MassAssign2026\",\n  \"role\": \"administrator\",\n  \"studentNumber\": \"AUB202698\",\n  \"major\": \"Computer Science\",\n  \"academicYear\": \"Year 2\"\n}",
+              "raw": "{\n  \"fullName\": \"Mass Assign\",\n  \"email\": \"mass.assign@example.edu\",\n  \"password\": \"Test@1234\",\n  \"studentNumber\": \"TEST2026002\",\n  \"major\": \"Computer Science\",\n  \"academicYear\": \"Year 2\",\n  \"role\": \"administrator\",\n  \"isActive\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1223,14 +2286,121 @@
           }
         },
         {
-          "name": "VAL 8 - Brute force: wrong password (send 6 times)",
+          "name": "VAL 8 - Weak password",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 401 or 429', () => pm.expect([401, 429]).to.include(pm.response.code));"
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Weak\",\n  \"email\": \"weak@example.edu\",\n  \"password\": \"password\",\n  \"studentNumber\": \"TEST2026003\",\n  \"major\": \"CS\",\n  \"academicYear\": \"Year 2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "VAL 9 - Wrong file type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"opportunityId\": \"000000000000000000000fb0\",\n  \"documents\": [\n    {\n      \"fileName\": \"virus.exe\",\n      \"contentType\": \"application/pdf\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "VAL 10 - Protected fields are ignored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/students/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentNumber\": \"HACKED\",\n  \"userId\": \"000000000000000000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "VAL 11 - Invalid JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
                 ]
               }
             }
@@ -1246,30 +2416,50 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"student.2@example.edu\",\n  \"password\": \"WrongPassword1\"\n}",
+              "raw": "{\"email\": ",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Click Send 6 times. Attempts 1-5 return 401, attempt 6 returns 429. Restart the API (Ctrl+C, npm start) to reset the limit."
+            }
           }
-        }
-      ]
-    },
-    {
-      "name": "5. Transactions",
-      "item": [
+        },
         {
-          "name": "TX A - Approve application (transaction commits)",
+          "name": "VAL 12 - Forged token",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));"
+                  "pm.test('Status is 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{forgedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/my"
+          }
+        },
+        {
+          "name": "VAL 13 - Wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 or 429', () => pm.expect([401, 429]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Message reveals nothing\", () => pm.expect(['Invalid email or password.', 'Too many failed login attempts. Please try again in 15 minutes.']).to.include(r.error));"
                 ]
               }
             }
@@ -1280,16 +2470,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{coordinatorToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001399/approve",
+            "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"0000000000000000000003f9\",\n  \"startDate\": \"2027-02-01\",\n  \"endDate\": \"2027-04-30\"\n}",
+              "raw": "{\n  \"email\": \"rashid.alromaihi@example.edu\",\n  \"password\": \"Wrong1234\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1299,14 +2485,57 @@
           }
         },
         {
-          "name": "TX A - Check opportunity after approval",
+          "name": "VAL 14 - Unknown email gives the same answer",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                  "pm.test('Status is 401 or 429', () => pm.expect([401, 429]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Message reveals nothing\", () => pm.expect(['Invalid email or password.', 'Too many failed login attempts. Please try again in 15 minutes.']).to.include(r.error));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@example.edu\",\n  \"password\": \"Wrong1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Transactions",
+      "description": "Approving an application changes four collections: all of them or none.",
+      "item": [
+        {
+          "name": "TX A1 - Seats before",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('seatsBefore', r.availablePositions);"
                 ]
               }
             }
@@ -1323,7 +2552,125 @@
           }
         },
         {
-          "name": "TX B - Approve when no positions are left (transaction aborts)",
+          "name": "TX A2 - Approve (commits)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newPlacementId', r.placementId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b7/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000468\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TX A3 - One seat was taken",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Seats decreased by one\", () => pm.expect(r.availablePositions).to.eql(Number(pm.collectionVariables.get('seatsBefore')) - 1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fac"
+          }
+        },
+        {
+          "name": "TX A4 - The placement exists",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Scheduled\", () => pm.expect(r.status).to.eql(\"scheduled\"));",
+                  "pm.test(\"Linked to the application\", () => pm.expect(r.applicationId).to.eql(\"0000000000000000000013b7\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/{{newPlacementId}}"
+          }
+        },
+        {
+          "name": "TX A5 - The audit log exists",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Same application\", () => pm.expect(r.data[0].entityId).to.eql(\"0000000000000000000013b7\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/audit-logs?action=APPLICATION_APPROVE&limit=1"
+          }
+        },
+        {
+          "name": "TX B1 - Approve when no seats are left (aborts)",
           "event": [
             {
               "listen": "test",
@@ -1347,10 +2694,10 @@
                 "value": "Bearer {{coordinatorToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001397/approve",
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b5/approve",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"0000000000000000000003f9\",\n  \"startDate\": \"2027-02-01\",\n  \"endDate\": \"2027-04-30\"\n}",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000465\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1360,7 +2707,7 @@
           }
         },
         {
-          "name": "TX B - Check application is still pending",
+          "name": "TX B2 - The application is unchanged (rolled back)",
           "event": [
             {
               "listen": "test",
@@ -1368,7 +2715,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
-                  "pm.test('Still pending, version 1', () => { const a = pm.response.json(); pm.expect(a.status).to.eql('pending'); pm.expect(a.version).to.eql(1); });"
+                  "const r = pm.response.json();",
+                  "pm.test(\"Still pending\", () => pm.expect(r.status).to.eql(\"pending\"));",
+                  "pm.test(\"Still version 1\", () => pm.expect(r.version).to.eql(1));"
                 ]
               }
             }
@@ -1381,52 +2730,1035 @@
                 "value": "Bearer {{coordinatorToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/applications/000000000000000000001397"
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b5"
+          }
+        },
+        {
+          "name": "TX C1 - Student already has a placement (aborts at step 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reason given\", () => pm.expect(r.error).to.include('already has a scheduled or active placement'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013ba/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000468\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "TX C2 - The application is unchanged (rolled back)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Still pending\", () => pm.expect(r.status).to.eql(\"pending\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013ba"
+          }
+        },
+        {
+          "name": "TX C3 - The seat was given back (rolled back)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Seats as after TX A\", () => pm.expect(r.availablePositions).to.eql(Number(pm.collectionVariables.get('seatsBefore')) - 1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fac"
           }
         }
       ]
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000"
     },
     {
-      "key": "password",
-      "value": "Test@1234"
-    },
-    {
-      "key": "adminToken",
-      "value": ""
-    },
-    {
-      "key": "coordinatorToken",
-      "value": ""
-    },
-    {
-      "key": "studentToken",
-      "value": ""
-    },
-    {
-      "key": "academicToken",
-      "value": ""
-    },
-    {
-      "key": "companyToken",
-      "value": ""
-    },
-    {
-      "key": "newOpportunityId",
-      "value": ""
-    },
-    {
-      "key": "newApplicationId",
-      "value": ""
-    },
-    {
-      "key": "newReportId",
-      "value": ""
+      "name": "6. Business rules and accounts",
+      "description": "Rules between records, and account security.",
+      "item": [
+        {
+          "name": "RULE 1 - Supervisor of another company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reason given\", () => pm.expect(r.error).to.include('does not work for this company'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b6/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000460\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 2 - Start date in the past",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b6/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000468\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"2020-01-01\",\n  \"endDate\": \"2020-03-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 3 - End date before start date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications/0000000000000000000013b6/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"supervisorId\": \"000000000000000000000468\",\n  \"academicSupervisorId\": \"000000000000000000000456\",\n  \"startDate\": \"{{endDate}}\",\n  \"endDate\": \"{{startDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 4 - Completed placement goes back to active",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/000000000000000000001770/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 5 - Scheduled placement skips to completed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/placements/000000000000000000001780/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 6 - Publish with no seats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fab",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"status\": \"open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 7 - Publish after the deadline",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000fb4",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"status\": \"open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 8 - Save an outdated copy of an opportunity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{coordinatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/opportunities/000000000000000000000faf",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 99,\n  \"durationWeeks\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 9 - Apply to a closed opportunity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"opportunityId\": \"000000000000000000000fb4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 10 - Second report for the same week",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placementId\": \"00000000000000000000177c\",\n  \"reportPeriod\": \"Week 1\",\n  \"activities\": \"Implemented the notification service and wrote its unit tests.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 11 - Edit a report that was already reviewed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports/000000000000000000001b6d",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activities\": \"Trying to change history.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 12 - Report for a placement that has not started",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect([404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/progress-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placementId\": \"000000000000000000001780\",\n  \"reportPeriod\": \"Week 1\",\n  \"activities\": \"Implemented the notification service and wrote its unit tests.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RULE 13 - Second evaluation for a placement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{companyToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/evaluations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placementId\": \"000000000000000000001770\",\n  \"technicalSkillsScore\": 88,\n  \"communicationScore\": 84,\n  \"professionalismScore\": 91,\n  \"overallComments\": \"Strong contribution to the permit page.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 1 - Company supervisor without a company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Supervisor\",\n  \"email\": \"new.supervisor@example.edu\",\n  \"password\": \"Test@1234\",\n  \"role\": \"company_supervisor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 2 - Company supervisor with a company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('newUserId', r.userId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Supervisor\",\n  \"email\": \"new.supervisor@example.edu\",\n  \"password\": \"Test@1234\",\n  \"role\": \"company_supervisor\",\n  \"companyId\": \"000000000000000000000bbb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 3 - The new supervisor logs in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tempToken', r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.supervisor@example.edu\",\n  \"password\": \"Test@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 4 - The new supervisor has a company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Right company\", () => pm.expect(r.companyName).to.eql(\"Al Waha Health Systems\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies/mine"
+          }
+        },
+        {
+          "name": "ACC 5 - Change password: wrong current password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Wrong1234\",\n  \"newPassword\": \"Changed@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 6 - Change password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Test@1234\",\n  \"newPassword\": \"Changed@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 7 - The old token no longer works",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/companies/mine"
+          }
+        },
+        {
+          "name": "ACC 8 - Log in with the new password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tempToken', r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new.supervisor@example.edu\",\n  \"password\": \"Changed@1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 9 - Administrator changes the role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Coordinator\", () => pm.expect(r.user.role).to.eql(\"coordinator\"));",
+                  "pm.test(\"Company removed\", () => pm.expect(r.user.companyId).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{newUserId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"coordinator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 10 - A role change also cancels the token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tempToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/applications"
+          }
+        },
+        {
+          "name": "ACC 11 - Role of a supervisor with active interns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/000000000000000000000456/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"coordinator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 12 - Role of a student account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/0000000000000000000003e8/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ACC 13 - Administrator changes their own role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/00000000000000000000044c/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"coordinator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

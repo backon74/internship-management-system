@@ -1,12 +1,13 @@
-import { html, mount, $, $$, icon, ROLE } from '../ui.js';
+import { api } from '../api.js';
+import { html, mount, $, $$, icon, ROLE, openModal, formData, showFieldErrors, setLoading, toast, toastError } from '../ui.js';
 
-// Seeded demo accounts (created by database/seed_internship_management.js, password set by npm run prepare-data).
+// Seeded demo accounts (created by npm run setup, reset by npm run prepare-data).
 const DEMO = [
-  ['student', 'student.1@example.edu', 'Student 1'],
-  ['coordinator', 'coordinator.12@example.edu', 'Reviews & approves'],
-  ['administrator', 'administrator.11@example.edu', 'Users & audit'],
-  ['academic_supervisor', 'academic_supervisor.13@example.edu', 'Gives feedback'],
-  ['company_supervisor', 'company_supervisor.18@example.edu', 'Evaluates interns']
+  ['student', 'maryam.alsayed@example.edu', 'Maryam Al Sayed'],
+  ['coordinator', 'mona.alrashed@example.edu', 'Reviews & approves'],
+  ['administrator', 'nadia.alhashimi@example.edu', 'Users & audit'],
+  ['academic_supervisor', 'samir.haddad@example.edu', 'Gives feedback'],
+  ['company_supervisor', 'fatima.albinali@example.edu', 'Evaluates interns']
 ];
 
 // The internship lifecycle drawn on the left: each node is a collection the record passes through.
@@ -68,7 +69,8 @@ export function renderLogin(app, onLogin) {
           <div class="field"><label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
           <button class="btn dark" type="submit" style="width:100%;justify-content:center;padding:12px">Sign in ${icon('arrow')}</button>
-          <p class="help" style="margin-top:14px">Five wrong passwords in 15 minutes are blocked with <span class="mono">429</span> (rate limiting).</p>
+          <button class="btn" type="button" id="register" style="width:100%;justify-content:center;margin-top:10px">${icon('graduation')} Create a student account</button>
+          <p class="help" style="margin-top:14px">Five wrong passwords for one account in 15 minutes are blocked with <span class="mono">429</span> (rate limiting).</p>
         </form>
       </section>
     </div>`);
@@ -82,6 +84,10 @@ export function renderLogin(app, onLogin) {
     form.querySelector('button[type=submit]').focus();
   }));
 
+  $('#register').addEventListener('click', () => registerModal((email) => {
+    form.email.value = email; form.password.value = ''; form.password.focus();
+  }));
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]');
@@ -91,6 +97,39 @@ export function renderLogin(app, onLogin) {
     } catch (err) {
       btn.classList.remove('loading');
       mount($('#login-error'), html`<div class="form-error"><b class="mono">${err.status}</b> ${err.message}</div>`);
+    }
+  });
+}
+
+// Students register themselves. Staff accounts are created by an administrator.
+function registerModal(onDone) {
+  return openModal({
+    title: 'Create a student account', subtitle: 'The account and the student profile are saved together in one transaction.', wide: true,
+    body: html`<form id="reg-form" novalidate>
+      <div class="grid-2">
+        <div class="field"><label>Full name</label><input name="fullName" autocomplete="name"></div>
+        <div class="field"><label>Student number <span class="mono">capitals and digits</span></label><input name="studentNumber" placeholder="S2026100"></div>
+        <div class="field"><label>Email</label><input name="email" type="email" autocomplete="email"></div>
+        <div class="field"><label>Password <span class="mono">8+ chars, upper, lower, digit</span></label><input name="password" type="password" autocomplete="new-password"></div>
+        <div class="field"><label>Major</label><input name="major"></div>
+        <div class="field"><label>Academic year</label><select name="academicYear">${['Year 1', 'Year 2', 'Year 3', 'Year 4'].map((y) => html`<option>${y}</option>`)}</select></div>
+      </div>
+      <div class="field"><label>Skills <span class="mono">comma separated, optional</span></label><input name="skills" placeholder="Python, SQL"></div>
+    </form>`,
+    foot: html`<button class="btn" data-close>Cancel</button><button class="btn dark" data-ok>${icon('check')} Create account</button>`,
+    onMount: (o, close) => {
+      const form = $('#reg-form', o);
+      $('[data-ok]', o).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const d = formData(form);
+        d.skills = (d.skills || '').split(',').map((s) => s.trim()).filter(Boolean);
+        setLoading(btn, true);
+        try {
+          await api.post('/auth/register', d);
+          toast('Account created. You can sign in now.', { code: 201 });
+          close(true); onDone(d.email);
+        } catch (err) { setLoading(btn, false); showFieldErrors(form, err); toastError(err); }
+      });
     }
   });
 }
