@@ -1,4 +1,4 @@
-// Prepares (and resets) the test data used for the Progress Report 2 tests.
+// Prepares (and resets) the test data used by the Postman, concurrency and demo tests.
 // Safe to run many times. Run it before the Postman tests and before the concurrency test:
 //   npm run prepare-data
 require('dotenv').config();
@@ -53,7 +53,7 @@ async function main() {
 
   // 4. Test opportunities.
   const opportunity = (n, title, positions, status, companyN) => ({
-    _id: oid(n), companyId: oid(companyN), title, description: 'Test opportunity used for Progress Report 2.',
+    _id: oid(n), companyId: oid(companyN), title, description: 'Test opportunity used by the API tests.',
     requiredSkills: ['Communication', 'MongoDB'], location: 'Manama / Hybrid', durationWeeks: 12,
     applicationDeadline: deadline, availablePositions: positions, status, createdAt: now
   });
@@ -68,7 +68,7 @@ async function main() {
   // 5. Pending test applications (version 1).
   const application = (n, studentN, opportunityN) => ({
     _id: oid(n), studentId: oid(studentN), opportunityId: oid(opportunityN), applicationDate: now,
-    status: 'pending', coverLetter: 'Test application for Progress Report 2.', documents: [],
+    status: 'pending', coverLetter: 'Test application used by the API tests.', documents: [],
     reviewedBy: null, reviewDate: null, version: 1
   });
   const applications = [
@@ -80,7 +80,7 @@ async function main() {
   ];
   for (const a of applications) await db.collection('applications').replaceOne({ _id: a._id }, a, { upsert: true });
 
-  console.log('Progress Report 2 test data is ready.');
+  console.log('Test data is ready.');
   console.log(`- ${users.matchedCount} seeded accounts now use the password "${password}"`);
   console.log('- Opportunities 4010 (1 position), 4011 (0 positions), 4012 (3 positions), 4013 (draft)');
   console.log('- Pending applications 5010-5017 (version 1), placement 6005 set to active');

@@ -1,19 +1,19 @@
 {
   "name": "internship-api",
   "version": "1.0.0",
-  "description": "Internship Management System API (COSC 412 Progress Report 2)",
+  "description": "Internship Management System API (COSC 412 Final Project)",
   "main": "src/server.js",
   "private": true,
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "prepare-data": "node scripts/prepare_pr2_data.js",
+    "prepare-data": "node scripts/prepare_test_data.js",
     "test:concurrency": "node scripts/concurrency_test.js",
-    "test:crud": "npx --yes newman@6 run postman/IMS_PR2.postman_collection.json --folder \"1. Login (run first)\" --folder \"2. CRUD\"",
-    "test:rbac": "npx --yes newman@6 run postman/IMS_PR2.postman_collection.json --folder \"1. Login (run first)\" --folder \"3. RBAC tests\"",
-    "test:validation": "npx --yes newman@6 run postman/IMS_PR2.postman_collection.json --folder \"1. Login (run first)\" --folder \"4. Validation and injection\"",
-    "test:transactions": "npx --yes newman@6 run postman/IMS_PR2.postman_collection.json --folder \"1. Login (run first)\" --folder \"5. Transactions\"",
-    "test:all": "npx --yes newman@6 run postman/IMS_PR2.postman_collection.json"
+    "test:crud": "npx --yes newman@6 run postman/IMS_API.postman_collection.json --folder \"1. Login (run first)\" --folder \"2. CRUD\"",
+    "test:rbac": "npx --yes newman@6 run postman/IMS_API.postman_collection.json --folder \"1. Login (run first)\" --folder \"3. RBAC tests\"",
+    "test:validation": "npx --yes newman@6 run postman/IMS_API.postman_collection.json --folder \"1. Login (run first)\" --folder \"4. Validation and injection\"",
+    "test:transactions": "npx --yes newman@6 run postman/IMS_API.postman_collection.json --folder \"1. Login (run first)\" --folder \"5. Transactions\"",
+    "test:all": "npx --yes newman@6 run postman/IMS_API.postman_collection.json"
   },
   "engines": {
     "node": ">=18"

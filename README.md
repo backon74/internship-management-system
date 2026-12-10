@@ -87,7 +87,7 @@ Run `npm run prepare-data` before each test command. The API must be running.
 | `npm run test:all` | The whole Postman collection (44 requests) |
 | `npm run test:concurrency` | Simultaneous requests: last position, optimistic locking, duplicate submit |
 
-The same collection can be imported into Postman or the Postman VS Code extension: `postman/IMS_PR2.postman_collection.json`.
+The same collection can be imported into Postman or the Postman VS Code extension: `postman/IMS_API.postman_collection.json`.
 Run folder **1. Login** first; it saves the tokens the other folders use.
 
 Database-level RBAC test (run as the API's database user):

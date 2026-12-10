@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Internship Management API - Progress Report 2",
+    "name": "Internship Management API - Test Suite",
     "description": "Run `npm run prepare-data` before each run. Always run folder 1 (logins) first; it saves the tokens the other folders use.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
