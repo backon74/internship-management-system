@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const mongoSanitize = require('express-mongo-sanitize');
 const errorHandler = require('./middleware/errorHandler');
+const { clusterState } = require('./config/db');
 
 const app = express();
 
@@ -24,15 +25,20 @@ app.use(helmet({
       connectSrc: ["'self'"],
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
-      upgradeInsecureRequests: null // the local demo runs over http://localhost; enabled again once TLS is on
+      upgradeInsecureRequests: null // the demo is also served over http://localhost
     }
-  }
+  },
+  // HSTS would make browsers refuse http://localhost:3000 after one visit to the HTTPS port, so it is for production only.
+  strictTransportSecurity: process.env.NODE_ENV === 'production'
 }));
-app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' })); // only our front end may call the API
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000' })); // only our front end may call the API
 app.use(express.json({ limit: '100kb' }));                                  // JSON bodies only, max 100 KB
 app.use(mongoSanitize());                                                   // removes keys starting with $ or containing .
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
+app.get('/api/health', (req, res) => {
+  const database = clusterState().primary ? 'connected' : 'no primary';
+  res.status(database === 'connected' ? 200 : 503).json({ status: database === 'connected' ? 'ok' : 'degraded', database, time: new Date().toISOString() });
+});
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));

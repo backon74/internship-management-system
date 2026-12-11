@@ -27,7 +27,7 @@ export async function renderUsers({ el, user }) {
         <td>${date(u.createdAt)}</td>
         <td>${status(u.isActive ? 'active' : 'inactive')}</td>
         <td><div class="row-actions">${String(u._id) === String(user.id) ? html`<span class="muted mono" style="font-size:11px">you</span>`
-          : html`<button class="btn sm ${u.isActive ? 'danger' : ''}" data-toggle="${u._id}" data-active="${u.isActive}">${u.isActive ? 'Deactivate' : 'Activate'}</button>`}</div></td>
+          : html`${u.role !== 'student' ? html`<button class="btn sm" data-role-of="${u._id}">${icon('edit')} Role</button>` : ''}<button class="btn sm ${u.isActive ? 'danger' : ''}" data-toggle="${u._id}" data-active="${u.isActive}">${u.isActive ? 'Deactivate' : 'Activate'}</button>`}</div></td>
       </tr>`)}</tbody></table></div>`);
   }
   $$('#role-filters .pill-filter', el).forEach((b) => b.addEventListener('click', () => {
@@ -36,35 +36,71 @@ export async function renderUsers({ el, user }) {
   }));
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-toggle]');
+    const r = e.target.closest('[data-role-of]');
     const n = e.target.closest('[data-act="new"]');
     try {
       if (t) {
         setLoading(t, true);
-        const r = await api.patch(`/users/${t.dataset.toggle}/status`, { isActive: t.dataset.active !== 'true' });
-        toast(r.message, { code: 200 }); load();
+        const res = await api.patch(`/users/${t.dataset.toggle}/status`, { isActive: t.dataset.active !== 'true' });
+        toast(res.message, { code: 200 }); load();
       }
+      if (r && await roleModal(rows.find((u) => u._id === r.dataset.roleOf))) load();
       if (n && await newUserModal()) load();
     } catch (err) { if (t) setLoading(t, false); toastError(err); }
   });
   await load();
 }
 
-function newUserModal() {
+const STAFF = ['coordinator', 'academic_supervisor', 'company_supervisor', 'administrator'];
+
+// Role choice plus the company, which only a company supervisor has.
+const roleFields = (companies, selected, companyId) => html`
+  <div class="field"><label>Role</label><select name="role">
+    ${STAFF.map((r) => html`<option value="${r}" ${r === selected ? 'selected' : ''}>${roleLabel(r)}</option>`)}</select></div>
+  <div class="field" data-company><label>Company <span class="mono">users.companyId</span></label><select name="companyId">
+    ${companies.map((c) => html`<option value="${c._id}" ${c._id === companyId ? 'selected' : ''}>${c.companyName}</option>`)}</select></div>`;
+function wireRoleFields(form) {
+  const sync = () => { $('[data-company]', form).hidden = form.role.value !== 'company_supervisor'; };
+  form.role.addEventListener('change', sync); sync();
+  return () => { const d = formData(form); if (d.role !== 'company_supervisor') delete d.companyId; return d; };
+}
+
+async function roleModal(u) {
+  const companies = (await api.get('/companies')).data;
+  return openModal({
+    title: 'Change role', subtitle: u.fullName,
+    body: html`<form id="role-form" novalidate>${roleFields(companies, u.role, u.companyId)}
+      <div class="callout">${icon('lock')}<div>The new role applies immediately: every token of this account is cancelled, so the user signs in again.</div></div></form>`,
+    foot: html`<button class="btn" data-close>Cancel</button><button class="btn dark" data-ok>${icon('check')} Change role</button>`,
+    onMount: (o, close) => {
+      const read = wireRoleFields($('#role-form', o));
+      $('[data-ok]', o).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        setLoading(btn, true);
+        try { await api.patch(`/users/${u._id}/role`, read()); toast('Role changed.', { code: 200 }); close(true); } catch (err) { setLoading(btn, false); showFieldErrors($('#role-form', o), err); toastError(err); }
+      });
+    }
+  });
+}
+
+async function newUserModal() {
+  const companies = (await api.get('/companies')).data;
   return openModal({
     title: 'New staff account', subtitle: 'Students register themselves; staff accounts are created by an administrator.',
     body: html`<form id="user-form" novalidate>
       <div class="field"><label>Full name</label><input name="fullName"></div>
       <div class="field"><label>Email</label><input name="email" type="email"></div>
-      <div class="field"><label>Role</label><select name="role">
-        ${['coordinator', 'academic_supervisor', 'company_supervisor', 'administrator'].map((r) => html`<option value="${r}">${roleLabel(r)}</option>`)}</select></div>
+      ${roleFields(companies, 'coordinator')}
       <div class="field"><label>Temporary password <span class="mono">8+ chars, upper, lower, digit</span></label><input name="password" type="password"></div>
     </form>`,
     foot: html`<button class="btn" data-close>Cancel</button><button class="btn dark" data-ok>${icon('check')} Create account</button>`,
     onMount: (o, close) => {
       const form = $('#user-form', o);
+      const read = wireRoleFields(form);
       $('[data-ok]', o).addEventListener('click', async (e) => {
-        setLoading(e.currentTarget, true);
-        try { await api.post('/users', formData(form)); toast('Account created.', { code: 201 }); close(true); } catch (err) { setLoading(e.currentTarget, false); showFieldErrors(form, err); toastError(err); }
+        const btn = e.currentTarget;
+        setLoading(btn, true);
+        try { await api.post('/users', read()); toast('Account created.', { code: 201 }); close(true); } catch (err) { setLoading(btn, false); showFieldErrors(form, err); toastError(err); }
       });
     }
   });
@@ -130,22 +166,23 @@ function companyModal() {
     onMount: (o, close) => {
       const form = $('#co-form', o);
       $('[data-ok]', o).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
         const { city, country, ...d } = formData(form);
-        setLoading(e.currentTarget, true);
-        try { await api.post('/companies', { ...d, address: { city, country } }); toast('Company created (unverified).', { code: 201 }); close(true); } catch (err) { setLoading(e.currentTarget, false); showFieldErrors(form, err); toastError(err); }
+        setLoading(btn, true);
+        try { await api.post('/companies', { ...d, address: { city, country } }); toast('Company created (unverified).', { code: 201 }); close(true); } catch (err) { setLoading(btn, false); showFieldErrors(form, err); toastError(err); }
       });
     }
   });
 }
 
 /* ───────── Audit logs (administrator, read-only) ───────── */
-const ACTIONS = ['', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'ACCESS_DENIED', 'APPLICATION_APPROVE', 'APPLICATION_STATUS_CHANGE', 'USER_DEACTIVATE', 'COMPANY_VERIFY'];
+const ACTIONS = ['', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'ACCESS_DENIED', 'APPLICATION_APPROVE', 'APPLICATION_STATUS_CHANGE', 'PASSWORD_CHANGE', 'USER_ROLE_CHANGE', 'USER_DEACTIVATE', 'COMPANY_VERIFY'];
 export async function renderAudit({ el }) {
   const users = Object.fromEntries((await api.get('/users')).data.map((u) => [u._id, u]));
   mount(el, html`
     <div class="page-head">
-      <div><h1>Audit trail</h1><p>Append-only: the API has no update or delete route for <span class="mono">audit_logs</span>.
-        Sorted newest first using the <span class="mono">{ userId, timestamp }</span> index.</p></div>
+      <div><h1>Audit trail</h1><p>Append-only: the API has no update or delete route for <span class="mono">audit_logs</span>, and its database user
+        is not allowed to change or remove one. Sorted newest first using an index on <span class="mono">timestamp</span>.</p></div>
     </div>
     <div class="pills" id="act-filters" style="margin-bottom:22px">
       ${ACTIONS.map((a) => html`<button class="pill-filter ${a === '' ? 'active' : ''}" data-action-filter="${a}">${a ? pretty(a).toLowerCase() : 'All events'}</button>`)}
@@ -159,7 +196,7 @@ export async function renderAudit({ el }) {
       return html`<div class="vtl-item ${l.result === 'success' ? 'ok' : 'bad'}" style="--i:${i}">
         <div class="when">${dateTime(l.timestamp)} · ${l.entityType}${l.entityId ? ` …${String(l.entityId).slice(-6)}` : ''}</div>
         <div class="what">${pretty(l.action).toLowerCase()} ${status(l.result)}</div>
-        <div class="detail">${u ? `${u.fullName} (${roleLabel(u.role)})` : `user …${String(l.userId).slice(-6)}`}${l.details && l.details.path ? ` · ${l.details.method} ${l.details.path}` : ''}</div>
+        <div class="detail">${u ? `${u.fullName} (${roleLabel(u.role)})` : l.userId ? `user …${String(l.userId).slice(-6)}` : 'unknown email'}${l.details && l.details.path ? ` · ${l.details.method} ${l.details.path}` : ''}</div>
       </div>`;
     })}</div>` : empty('No events for this filter.', 'activity'));
   }

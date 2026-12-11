@@ -1,5 +1,5 @@
 const express = require('express');
-const { getDb } = require('../config/db');
+const { getDb, clusterState } = require('../config/db');
 const { authenticate, authorize } = require('../middleware/auth');
 const { asyncHandler } = require('../utils/helpers');
 
@@ -56,5 +56,8 @@ router.get('/overview', authenticate, authorize('administrator', 'coordinator'),
     totals: { students, companies }
   });
 }));
+
+// GET /api/stats/cluster  (administrator, coordinator) - which replica set member is primary right now
+router.get('/cluster', authenticate, authorize('administrator', 'coordinator'), (req, res) => res.json(clusterState()));
 
 module.exports = router;

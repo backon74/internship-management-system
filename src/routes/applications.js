@@ -120,16 +120,23 @@ router.patch('/:id/status', authorize('coordinator', 'administrator'), [
 router.post('/:id/approve', authorize('coordinator', 'administrator'), [
   param('id').isMongoId().withMessage('Invalid application id.'),
   body('version').isInt({ min: 1 }).withMessage('version (the number you last read) is required.').toInt(),
-  body('supervisorId').isMongoId().withMessage('Invalid supervisor id.'),
-  body('startDate').isISO8601().withMessage('startDate must be a date (YYYY-MM-DD).').toDate(),
+  body('supervisorId').isMongoId().withMessage('Invalid company supervisor id.'),
+  body('academicSupervisorId').isMongoId().withMessage('Invalid academic supervisor id.'),
+  body('startDate').isISO8601().withMessage('startDate must be a date (YYYY-MM-DD).').toDate()
+    .custom((start) => start >= new Date(new Date().setUTCHours(0, 0, 0, 0))).withMessage('startDate cannot be in the past.'),
   body('endDate').isISO8601().withMessage('endDate must be a date (YYYY-MM-DD).').toDate()
     .custom((end, { req }) => end > req.body.startDate).withMessage('endDate must be after startDate.')
 ], validate, asyncHandler(async (req, res) => {
   const db = getDb();
   const applicationId = toId(req.params.id);
   const supervisorId = toId(req.body.supervisorId);
-  const supervisor = await db.collection('users').findOne({ _id: supervisorId, role: 'company_supervisor', isActive: true });
+  const academicSupervisorId = toId(req.body.academicSupervisorId);
+  const [supervisor, academic] = await Promise.all([
+    db.collection('users').findOne({ _id: supervisorId, role: 'company_supervisor', isActive: true }),
+    db.collection('users').findOne({ _id: academicSupervisorId, role: 'academic_supervisor', isActive: true })
+  ]);
   if (!supervisor) throw new HttpError(400, 'supervisorId must belong to an active company supervisor.');
+  if (!academic) throw new HttpError(400, 'academicSupervisorId must belong to an active academic supervisor.');
 
   const session = client.startSession();
   let placementId;
@@ -147,7 +154,7 @@ router.post('/:id/approve', authorize('coordinator', 'administrator'), [
       // Step 2: take one position, only if at least one is left (can never go below zero).
       opportunityAfter = await db.collection('internship_opportunities').findOneAndUpdate(
         { _id: application.opportunityId, status: 'open', availablePositions: { $gt: 0 } },
-        { $inc: { availablePositions: -1 } },
+        { $inc: { availablePositions: -1, version: 1 } },
         { session, returnDocument: 'after' }
       );
       if (!opportunityAfter) throw new HttpError(409, 'No positions left for this opportunity. Transaction aborted, no changes were saved.');
@@ -156,9 +163,19 @@ router.post('/:id/approve', authorize('coordinator', 'administrator'), [
         opportunityAfter.status = 'filled';
       }
 
-      // Step 3: create the placement.
+      // The supervisor must work for the company that offers the internship.
+      if (!supervisor.companyId || !supervisor.companyId.equals(opportunityAfter.companyId)) {
+        throw new HttpError(400, 'The company supervisor does not work for this company. Transaction aborted.');
+      }
+
+      // Step 3: create the placement, unless the student already has one. This check gives a clear message; the
+      // partial unique index uq_placements_student_live guarantees it when two approvals run at the same moment.
+      const other = await db.collection('placements').findOne(
+        { studentId: application.studentId, status: { $in: ['scheduled', 'active'] } }, { session, projection: { _id: 1 } }
+      );
+      if (other) throw new HttpError(409, 'This student already has a scheduled or active placement. Transaction aborted, no changes were saved.');
       const placement = await db.collection('placements').insertOne({
-        applicationId, studentId: application.studentId, companyId: opportunityAfter.companyId, supervisorId,
+        applicationId, studentId: application.studentId, companyId: opportunityAfter.companyId, supervisorId, academicSupervisorId,
         startDate: req.body.startDate, endDate: req.body.endDate, status: 'scheduled', createdAt: new Date()
       }, { session });
       placementId = placement.insertedId;
@@ -170,6 +187,9 @@ router.post('/:id/approve', authorize('coordinator', 'administrator'), [
       writeConcern: { w: 'majority' },
       readPreference: 'primary'
     });
+  } catch (err) {
+    if (err.code === 11000) throw new HttpError(409, 'This student already has a placement. Transaction aborted, no changes were saved.');
+    throw err;
   } finally {
     await session.endSession();
   }

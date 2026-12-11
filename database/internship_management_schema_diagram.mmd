@@ -1,72 +1,124 @@
 erDiagram
     USERS ||--o| STUDENTS : "profile for"
+    COMPANIES |o--o{ USERS : "represented by"
     USERS ||--o{ AUDIT_LOGS : "performs"
     COMPANIES ||--o{ INTERNSHIP_OPPORTUNITIES : "publishes"
     STUDENTS ||--o{ APPLICATIONS : "submits"
     INTERNSHIP_OPPORTUNITIES ||--o{ APPLICATIONS : "receives"
-    APPLICATIONS ||--o| PLACEMENTS : "may create"
+    USERS |o--o{ APPLICATIONS : "reviews"
+    APPLICATIONS ||--o| PLACEMENTS : "becomes"
     STUDENTS ||--o{ PLACEMENTS : "assigned"
     COMPANIES ||--o{ PLACEMENTS : "hosts"
-    USERS ||--o{ PLACEMENTS : "supervises"
+    USERS ||--o{ PLACEMENTS : "supervises (company and academic)"
     PLACEMENTS ||--o{ PROGRESS_REPORTS : "has"
+    STUDENTS ||--o{ PROGRESS_REPORTS : "writes"
+    USERS |o--o{ PROGRESS_REPORTS : "reviews"
     PLACEMENTS ||--o| EVALUATIONS : "assessed by"
     USERS ||--o{ EVALUATIONS : "submits"
-    USERS ||--o{ PROGRESS_REPORTS : "reviews"
 
     USERS {
       ObjectId _id PK
+      string fullName
       string email UK
-      string role
       string passwordHash
+      string role
+      bool isActive
+      ObjectId companyId FK "company supervisors only"
+      int tokenVersion
+      date createdAt
+      date updatedAt
     }
     STUDENTS {
       ObjectId _id PK
       ObjectId userId FK
       string studentNumber UK
-      array skills
+      string major
+      string academicYear
+      string phone
+      array skills "embedded"
+      object availability "embedded"
     }
     COMPANIES {
       ObjectId _id PK
       string companyName
       string industry
+      object address "embedded"
+      string contactEmail
+      string phone
+      string description
+      bool isVerified
+      date createdAt
     }
     INTERNSHIP_OPPORTUNITIES {
       ObjectId _id PK
       ObjectId companyId FK
       string title
+      string description
+      array requiredSkills "embedded"
+      string location
+      int durationWeeks
+      date applicationDeadline
       int availablePositions
       string status
+      int version
+      date createdAt
     }
     APPLICATIONS {
       ObjectId _id PK
-      ObjectId studentId FK
+      ObjectId studentId FK "unique with opportunityId"
       ObjectId opportunityId FK
+      date applicationDate
       string status
+      string coverLetter
+      array documents "embedded"
+      ObjectId reviewedBy FK
+      date reviewDate
       int version
     }
     PLACEMENTS {
       ObjectId _id PK
-      ObjectId applicationId FK
-      ObjectId studentId FK
+      ObjectId applicationId FK,UK
+      ObjectId studentId FK "unique while scheduled or active"
       ObjectId companyId FK
       ObjectId supervisorId FK
+      ObjectId academicSupervisorId FK
+      date startDate
+      date endDate
+      string status
+      date createdAt
     }
     PROGRESS_REPORTS {
       ObjectId _id PK
-      ObjectId placementId FK
+      ObjectId placementId FK "unique with reportPeriod"
       ObjectId studentId FK
       string reportPeriod
+      string activities
+      array skillsLearned "embedded"
+      string challenges
       string status
+      date submittedAt
+      ObjectId reviewedBy FK
+      string feedback
     }
     EVALUATIONS {
       ObjectId _id PK
-      ObjectId placementId FK
+      ObjectId placementId FK,UK
       ObjectId supervisorId FK
+      int technicalSkillsScore
+      int communicationScore
+      int professionalismScore
       double totalScore
+      string overallComments
+      date submittedAt
+      string status
     }
     AUDIT_LOGS {
       ObjectId _id PK
       ObjectId userId FK
       string action
+      string entityType
+      ObjectId entityId
       date timestamp
+      string result
+      object details
     }

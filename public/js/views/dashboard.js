@@ -20,7 +20,8 @@ export async function render(ctx) {
 /* ───────── Student: journey timeline across collections ───────── */
 async function student({ el, user }) {
   const [apps, pls] = await Promise.all([api.get('/applications/my'), api.get('/placements/my')]);
-  const placement = pls.data[0];
+  // The current placement, or otherwise the most recent one.
+  const placement = pls.data.find((p) => ['active', 'scheduled'].includes(p.status)) || pls.data[pls.data.length - 1];
   const reports = placement ? (await api.get(`/placements/${placement._id}/reports`)).data : [];
   let evaluation = null;
   if (placement) { try { evaluation = await api.get(`/evaluations/placement/${placement._id}`); } catch { /* 404 = none yet */ } }
@@ -32,7 +33,7 @@ async function student({ el, user }) {
     { label: 'Under review', ic: 'eye', done: apps.data.some((a) => ['under_review', 'approved', 'rejected'].includes(a.status)), note: `${count('under_review')} in review` },
     { label: 'Approved', ic: 'check', done: count('approved') > 0, note: 'transaction commit' },
     { label: 'Placement', ic: 'folder', done: !!placement, note: placement ? pretty(placement.status) : 'not yet' },
-    { label: 'Reports', ic: 'send', done: reports.length > 0, note: `${reports.length} submitted` },
+    { label: 'Reports', ic: 'send', done: reports.length > 0, note: `${reports.filter((x) => x.status !== 'draft').length} submitted` },
     { label: 'Evaluation', ic: 'star', done: !!evaluation, note: evaluation ? `${evaluation.totalScore} / 100` : 'pending' }
   ];
   const lastDone = steps.map((s) => s.done).lastIndexOf(true);
@@ -101,7 +102,7 @@ async function staff({ el, user }) {
 
     <div class="folders">
       ${folder({ href: '#/applications', color: 'lavender', ic: 'file', title: 'Applications', n: appTotal, foot: `${pending} awaiting decision`, tag: 'applications', i: 0 })}
-      ${folder({ href: '#/opportunities', color: 'mint', ic: 'briefcase', title: 'Opportunities', n: sum(s.opportunities), foot: `${s.opportunities.open || 0} open`, tag: 'internship_opportunities', i: 1 })}
+      ${folder({ href: '#/opportunities', color: 'mint', ic: 'briefcase', title: 'Opportunities', n: sum(s.opportunities), foot: `${s.opportunities.open || 0} open`, tag: 'opportunities', i: 1 })}
       ${folder({ href: '#/placements', color: 'sky', ic: 'folder', title: 'Placements', n: sum(s.placements), foot: `${s.placements.active || 0} active`, tag: 'placements', i: 2 })}
       ${folder({ href: '#/companies', color: 'peach', ic: 'building', title: 'Companies', n: s.totals.companies, foot: `${s.totals.students} students`, tag: 'companies', i: 3 })}
     </div>
@@ -149,9 +150,9 @@ async function supervisor({ el, user }) {
   const by = (s) => list.data.filter((p) => p.status === s).length;
   mount(el, html`
     <div class="page-head">
-      <div><h1>Hello, ${user.fullName}</h1>
+      <div><h1>Hello, ${user.fullName.replace(/^Dr\. /, '').split(' ')[0]}</h1>
         <p>${isCompany ? 'Placements assigned to you. Activate them, review weekly reports and submit the final evaluation.'
-          : 'All student placements you monitor. Open one to read its progress reports and leave academic feedback.'}</p></div>
+          : 'The students assigned to you. Open a placement to read its progress reports and leave academic feedback.'}</p></div>
     </div>
     <div class="folders">
       ${['scheduled', 'active', 'completed', 'terminated'].map((s, i) => folder({

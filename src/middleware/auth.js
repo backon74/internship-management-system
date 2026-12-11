@@ -17,12 +17,17 @@ async function authenticate(req, res, next) {
     }
 
     const db = getDb();
+    if (!ObjectId.isValid(payload.sub)) throw new HttpError(401, 'Token is invalid or has expired.');
     const user = await db.collection('users').findOne(
       { _id: new ObjectId(payload.sub) },
       { projection: { passwordHash: 0 } }
     );
     // A deactivated account is rejected even if its token has not expired yet.
     if (!user || !user.isActive) throw new HttpError(401, 'Account is not active.');
+
+    // The version in the token must match the account: changing the password or role, or deactivating the
+    // account, raises the version and so cancels every token issued before.
+    if ((payload.tv || 0) !== (user.tokenVersion || 0)) throw new HttpError(401, 'Your session is no longer valid. Please sign in again.');
 
     req.user = { id: user._id, role: user.role, email: user.email };
     if (user.role === 'student') {

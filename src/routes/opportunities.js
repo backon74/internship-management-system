@@ -16,6 +16,12 @@ function ownerFilter(req) {
   return { companyId: req.user.companyId };
 }
 const STATUSES = ['draft', 'open', 'closed', 'filled'];
+// An open opportunity must have a seat to offer and a deadline that has not passed.
+function assertPublishable({ status, availablePositions, applicationDeadline }) {
+  if (status !== 'open') return;
+  if (!(availablePositions > 0)) throw new HttpError(400, 'An open opportunity needs at least one available position.');
+  if (!(new Date(applicationDeadline) > new Date())) throw new HttpError(400, 'An open opportunity needs a deadline in the future.');
+}
 const UPDATABLE = ['title', 'description', 'requiredSkills', 'location', 'durationWeeks', 'applicationDeadline', 'availablePositions', 'status'];
 
 router.use(authenticate);
@@ -68,10 +74,21 @@ router.get('/', [
   res.json({ page, limit, total, data });
 }));
 
+// Drafts and closed opportunities are only visible to staff, to the company that posted them,
+// and (unless it is a draft) to students who applied.
+async function canView(user, opportunity) {
+  if (STAFF.includes(user.role)) return true;
+  if (user.role === 'company_supervisor' && user.companyId && opportunity.companyId.equals(user.companyId)) return true;
+  if (opportunity.status === 'open' && opportunity.applicationDeadline >= new Date()) return true;
+  if (user.role !== 'student' || opportunity.status === 'draft') return false;
+  return Boolean(await getDb().collection('applications').findOne({ studentId: user.studentId, opportunityId: opportunity._id }, { projection: { _id: 1 } }));
+}
+
 // GET /api/opportunities/:id
 router.get('/:id', [param('id').isMongoId().withMessage('Invalid opportunity id.')], validate, asyncHandler(async (req, res) => {
-  const opportunity = await getDb().collection('internship_opportunities').findOne({ _id: toId(req.params.id) });
-  if (!opportunity) throw new HttpError(404, 'Opportunity not found.');
+  const db = getDb();
+  const opportunity = await db.collection('internship_opportunities').findOne({ _id: toId(req.params.id) });
+  if (!opportunity || !(await canView(req.user, opportunity))) throw new HttpError(404, 'Opportunity not found.');
   res.json(opportunity);
 }));
 
@@ -107,26 +124,36 @@ router.post('/', authorize(...POSTERS), [
     ...pick(req.body, UPDATABLE),
     requiredSkills: req.body.requiredSkills || [],
     status: req.body.status || 'draft',
+    version: 1,
     createdAt: new Date()
   };
+  assertPublishable(doc);
   const result = await db.collection('internship_opportunities').insertOne(doc);
   await writeAudit({ userId: req.user.id, action: 'OPPORTUNITY_CREATE', entityType: 'internship_opportunity', entityId: result.insertedId });
   res.status(201).json({ message: 'Opportunity created.', opportunity: { _id: result.insertedId, ...doc } });
 }));
 
-// PATCH /api/opportunities/:id  (administrator, coordinator, own-company supervisor) - only allow-listed fields are updated
+// PATCH /api/opportunities/:id  (administrator, coordinator, own-company supervisor) - only allow-listed fields are updated.
+// Optimistic locking: an approval takes a seat (and raises the version), so saving a form that was opened before
+// the approval must fail. Otherwise it would write the old seat count back and the internship would be overbooked.
 router.patch('/:id', authorize(...POSTERS), [
   param('id').isMongoId().withMessage('Invalid opportunity id.'),
+  body('version').isInt({ min: 1 }).withMessage('version (the number you last read) is required.').toInt(),
   ...opportunityRules(true)
 ], validate, asyncHandler(async (req, res) => {
   const changes = pick(req.body, UPDATABLE);
   if (Object.keys(changes).length === 0) throw new HttpError(400, `Provide at least one of: ${UPDATABLE.join(', ')}.`);
-  const updated = await getDb().collection('internship_opportunities').findOneAndUpdate(
-    { _id: toId(req.params.id), ...ownerFilter(req) },
-    { $set: { ...changes, updatedAt: new Date() } },
+  const col = getDb().collection('internship_opportunities');
+  const own = { _id: toId(req.params.id), ...ownerFilter(req) };
+  const current = await col.findOne(own);
+  if (!current) throw new HttpError(404, 'Opportunity not found.');
+  assertPublishable({ ...current, ...changes });
+  const updated = current.version === req.body.version && await col.findOneAndUpdate(
+    { ...own, version: req.body.version },
+    { $set: { ...changes, updatedAt: new Date() }, $inc: { version: 1 } },
     { returnDocument: 'after' }
   );
-  if (!updated) throw new HttpError(404, 'Opportunity not found.');
+  if (!updated) throw new HttpError(409, 'Conflict: this opportunity was changed by another user. Reload it and try again.');
   await writeAudit({ userId: req.user.id, action: 'OPPORTUNITY_UPDATE', entityType: 'internship_opportunity', entityId: updated._id, details: { fields: Object.keys(changes) } });
   res.json({ message: 'Opportunity updated.', opportunity: updated });
 }));
@@ -142,11 +169,12 @@ router.delete('/:id', authorize(...POSTERS), [
   if (!opportunity) throw new HttpError(404, 'Opportunity not found.');
 
   if (opportunity.status === 'draft') {
-    await col.deleteOne({ _id: id, status: 'draft' });
+    const { deletedCount } = await col.deleteOne({ _id: id, status: 'draft' });
+    if (!deletedCount) throw new HttpError(409, 'Conflict: this opportunity was just published. Reload and try again.');
     await writeAudit({ userId: req.user.id, action: 'OPPORTUNITY_DELETE', entityType: 'internship_opportunity', entityId: id });
     return res.json({ message: 'Draft opportunity permanently deleted.' });
   }
-  await col.updateOne({ _id: id }, { $set: { status: 'closed', updatedAt: new Date() } });
+  await col.updateOne({ _id: id }, { $set: { status: 'closed', updatedAt: new Date() }, $inc: { version: 1 } });
   await writeAudit({ userId: req.user.id, action: 'OPPORTUNITY_ARCHIVE', entityType: 'internship_opportunity', entityId: id });
   res.json({ message: 'Opportunity is published, so it was archived (status set to closed) instead of being deleted.' });
 }));

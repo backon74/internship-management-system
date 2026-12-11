@@ -1,5 +1,5 @@
-// Run with: mongosh "mongodb://localhost:27017/internship_management" schema_and_indexes.js
-// Creates collections with basic validators and the indexes specified in Progress Report 1.
+// Run with: npm run db:schema   (also run by npm run setup)
+// Creates the nine collections with their validators and indexes. Safe to run again.
 const dbName = "internship_management";
 const target = db.getSiblingDB(dbName);
 
@@ -7,13 +7,15 @@ const definitions = {
   users: {
     required: ["fullName", "email", "passwordHash", "role", "isActive", "createdAt"],
     properties: {
-      fullName: { bsonType: "string" }, email: { bsonType: "string" },
+      fullName: { bsonType: "string" }, email: { bsonType: "string", pattern: "^[^@\\s]+@[^@\\s]+$" },
       passwordHash: { bsonType: "string" },
       role: { enum: ["administrator", "student", "coordinator", "academic_supervisor", "company_supervisor"] },
       isActive: { bsonType: "bool" }, createdAt: { bsonType: "date" },
       updatedAt: { bsonType: ["date", "null"] },
       // Only company supervisors carry this: the company they represent and may post for.
-      companyId: { bsonType: ["objectId", "null"] }
+      companyId: { bsonType: ["objectId", "null"] },
+      // Increased when the password or role changes or the account is deactivated: older login tokens stop working.
+      tokenVersion: { bsonType: "int", minimum: 0 }
     }
   },
   students: {
@@ -33,12 +35,12 @@ const definitions = {
     }
   },
   internship_opportunities: {
-    required: ["companyId", "title", "applicationDeadline", "availablePositions", "status"],
+    required: ["companyId", "title", "applicationDeadline", "availablePositions", "status", "version"],
     properties: {
       companyId: { bsonType: "objectId" }, title: { bsonType: "string" },
       requiredSkills: { bsonType: "array", items: { bsonType: "string" } },
       applicationDeadline: { bsonType: "date" }, availablePositions: { bsonType: "int", minimum: 0 },
-      status: { enum: ["draft", "open", "closed", "filled"] }
+      status: { enum: ["draft", "open", "closed", "filled"] }, version: { bsonType: "int", minimum: 1 }
     }
   },
   applications: {
@@ -51,13 +53,16 @@ const definitions = {
     }
   },
   placements: {
-    required: ["applicationId", "studentId", "companyId", "supervisorId", "startDate", "endDate", "status"],
+    required: ["applicationId", "studentId", "companyId", "supervisorId", "academicSupervisorId", "startDate", "endDate", "status"],
     properties: {
       applicationId: { bsonType: "objectId" }, studentId: { bsonType: "objectId" },
       companyId: { bsonType: "objectId" }, supervisorId: { bsonType: "objectId" },
+      academicSupervisorId: { bsonType: "objectId" },
       startDate: { bsonType: "date" }, endDate: { bsonType: "date" },
       status: { enum: ["scheduled", "active", "completed", "terminated"] }
-    }
+    },
+    // A rule that compares two fields cannot be written in $jsonSchema, so it uses $expr.
+    rule: { $expr: { $gt: ["$endDate", "$startDate"] } }
   },
   progress_reports: {
     required: ["placementId", "studentId", "reportPeriod", "activities", "status"],
@@ -75,13 +80,15 @@ const definitions = {
       technicalSkillsScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
       communicationScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
       professionalismScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
+      totalScore: { bsonType: ["int", "double"], minimum: 0, maximum: 100 },
       status: { enum: ["draft", "submitted"] }
     }
   },
   audit_logs: {
     required: ["userId", "action", "entityType", "timestamp", "result"],
     properties: {
-      userId: { bsonType: "objectId" }, action: { bsonType: "string" },
+      userId: { bsonType: ["objectId", "null"] }, // null: failed login with an unknown email
+      action: { bsonType: "string" },
       entityType: { bsonType: "string" }, entityId: { bsonType: ["objectId", "null"] },
       timestamp: { bsonType: "date" }, result: { enum: ["success", "failure"] }
     }
@@ -89,33 +96,19 @@ const definitions = {
 };
 
 for (const [name, schema] of Object.entries(definitions)) {
-  const exists = target.getCollectionNames().includes(name);
-  if (!exists) {
-    target.createCollection(name, {
-      validator: { $jsonSchema: { bsonType: "object", required: schema.required, properties: schema.properties } },
-      validationLevel: "strict",
-      validationAction: "error"
-    });
-  } else {
-    target.runCommand({
-      collMod: name,
-      validator: { $jsonSchema: { bsonType: "object", required: schema.required, properties: schema.properties } },
-      validationLevel: "strict",
-      validationAction: "error"
-    });
-  }
+  const validator = {
+    $jsonSchema: { bsonType: "object", required: schema.required, properties: schema.properties },
+    ...(schema.rule || {})
+  };
+  const options = { validator, validationLevel: "strict", validationAction: "error" };
+  if (target.getCollectionNames().includes(name)) target.runCommand({ collMod: name, ...options });
+  else target.createCollection(name, options);
 }
 
-target.users.createIndex({ email: 1 }, { unique: true, name: "uq_users_email" });
-target.students.createIndex({ studentNumber: 1 }, { unique: true, name: "uq_students_studentNumber" });
-target.students.createIndex({ userId: 1 }, { name: "ix_students_userId" });
-target.companies.createIndex({ companyName: 1 }, { name: "ix_companies_companyName" });
-target.internship_opportunities.createIndex({ status: 1, applicationDeadline: 1 }, { name: "ix_opportunities_status_deadline" });
-target.applications.createIndex({ studentId: 1, opportunityId: 1 }, { unique: true, name: "uq_applications_student_opportunity" });
-target.applications.createIndex({ studentId: 1, status: 1 }, { name: "ix_applications_student_status" });
-target.placements.createIndex({ studentId: 1, status: 1 }, { name: "ix_placements_student_status" });
-target.progress_reports.createIndex({ placementId: 1, submittedAt: 1 }, { name: "ix_reports_placement_submittedAt" });
-target.evaluations.createIndex({ placementId: 1 }, { name: "ix_evaluations_placement" });
-target.audit_logs.createIndex({ userId: 1, timestamp: -1 }, { name: "ix_audit_user_timestamp" });
+// Index replaced by a unique one.
+if (target.evaluations.getIndexes().some((i) => i.name === "ix_evaluations_placement")) target.evaluations.dropIndex("ix_evaluations_placement");
 
-print(`Schema validators and indexes configured for ${dbName}.`);
+const indexes = require(`${__dirname}/indexes.js`);
+for (const { c, key, q, ...options } of indexes) target.getCollection(c).createIndex(key, options);
+
+print(`Validators on ${Object.keys(definitions).length} collections and ${indexes.length} indexes are in place in ${dbName}.`);
